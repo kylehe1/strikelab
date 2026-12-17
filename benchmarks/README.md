@@ -87,3 +87,57 @@ All local products are under `outputs/localization/`. The results CSV shows sign
 ### Limits
 
 Requires a near-fixed camera, a visible textured ball that eventually leaves the region, enough lead and follow-through footage, and a less textured background afterward. The five-pixel distance minimum at quarter scale gives a practical lower radius around 20 native pixels. Inputs use dimensions divisible by four. Adjacent objects, lighting changes, small balls, long occlusions and competing placements can cause misses or false selections. A stationary ball that never departs can be missed by design. The benchmark provides no evidence of generalization to new sessions.
+
+## End-to-end evaluation
+
+Session 01 is a development and regression set. Keep the original component benchmarks separate from the CLI. From the repository root with the verified originals, run the following commands.
+
+```sh
+uv run --locked python -m benchmarks.baseline
+uv run --locked python -m benchmarks.movement
+uv run --locked python -m benchmarks.sample
+uv run --locked python -m benchmarks.localization
+uv run --locked python -m strikelab footage/session-01/originals
+uv run --locked python -m strikelab footage/session-01/originals -o outputs/repeat
+uv run --locked python -m benchmarks.integrated --repeat outputs/repeat --sizes
+```
+
+The two CLI runs consume MOVs alone. The evaluator reads saved predictions, joins visual labels and writes `outputs/analysis/comparison.csv`. Omit `--repeat` to skip equality checks. Comparison excludes processing duration and checks the full JSON timeline and all PNG bytes. Omit `--sizes` to skip the extra decode for the three size trials. Timing errors use the signed difference of source presentation timestamps, with positive values indicating delay. Errors outside ±1 frame count as early or late failures. Misses stay in all agreement denominators and have no numeric timing error.
+
+### Integration rules
+
+1. Run the Step 4 search over the full video. Retain the highest-ranked placement after its repositioning rule. Record its sampled bounds, native center and radius, support and competing score. Never switch to a weaker placement based on the reference or on the movement result.
+2. Round native x and y and 0.625 times radius to the nearest integer. The half-width is the scale used by Step 3. Its central tiles collectively span three half-widths. At this scale they cover about 94% of the estimated ball diameter. The surrounding six-half-width crop includes background for camera motion checks.
+3. Decode all frames again, checking every PTS and time base against the first pass. Run Step 3 unchanged. Accept departures whose verified stationary interval ends at or after the selected placement starts and whose onset falls within 600 ms of its last sampled observation. This allows for the 200 ms sampling interval plus two obscured samples. Use the last compatible departure and warn if several qualify.
+4. For reporting only, extend the verified stationary window up to the last consecutive match before onset. Stop when a majority of the nine brightness-centered tiles differs from its stationary median by more than 12 intensity levels. Occlusion can leave a gap between last supported stationarity and onset. Confirmation records when the later texture check completes.
+5. Flag low localization scores, close competing scores, multiple compatible departures or weak translation evidence as uncertain. The scores are heuristic. No ball, inadequate frame margins or missing compatible movement produce a miss with a reason. The pipeline cannot determine intent when several actions are plausible.
+
+### Region size experiment
+
+Ratios apply to estimated radius, with one setting shared by all original videos. The motion code, placement selection and confidence rules stay fixed.
+
+| Half-width / radius | Exact | Within ±1 | Confirmed | Uncertain | Miss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0.500 | 12 | 13 | 10 | 3 | 0 |
+| 0.625 | 11 | 13 | 11 | 2 | 0 |
+| 0.750 | 9 | 12 | 7 | 5 | 1 |
+
+Choose 0.625 for the near-diameter central coverage and higher number of translation-supported predictions without localization warnings. The smaller region matched one more provisional label exactly but lost consistent translation on Kick 01. The largest region missed Kick 02. This selection used Session 01 and needs independent validation.
+
+### Before and after
+
+| Method | Exact | Within ±1 | Within ±2 | Early failures | Late failures | Misses | Uncertain | Mean absolute ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Historical full recording | 1 | 1 | 1 | 12 | 0 | 0 | Unavailable | 7287.179 |
+| Step 3 manual regions | 11 | 13 | 13 | 0 | 0 | 0 | 3 | 0.641 |
+| Step 5 automatic | 11 | 13 | 13 | 0 | 0 | 0 | 2 | 0.641 |
+
+Automatic and manual Step 3 onset indices agreed on all 13 recordings. Kicks 09 and 11 were one frame early. The 11 confirmed predictions included 10 exact matches. The two uncertain predictions were Kick 09 (weak translation) and Kick 13 (low localization score). Kicks 01 and 08 gained consistent translation evidence.
+
+The Kick 06 center moved from (1508, 932) to (1521.5, 861.5), a 71.8 px difference. A controlled replay at both rounded centers with both 32 and 37 px half-widths found frame 2106 with translation evidence in all four cases. The final stationary match changed from frame 2105 to 2104 at the automatic center. The field marking changes appearance evidence, while this event's onset remained stable.
+
+### Session 02 validation
+
+Freeze the detector and sizing rule before collecting a new session. Include original 60, 120 and 240 fps recordings, both feet, new players and ball patterns, side and rear views, near and distant placements, hard shadows, low contrast and modest camera shake. Include repeated placements, long occlusions, several visible balls and no-kick controls such as a walk-by or a ball moved only during setup. Record several seconds on both sides of the intended kick.
+
+Have two reviewers independently identify the intended ball, annotate several stationary frames per placement and mark the last visible stationary frame and earliest displacement before seeing predictions. Record disagreements and ambiguous intervals. Score frozen predictions by perspective, rate and visibility. Report abstentions, confirmed-only coverage, false triggers per negative clip, premature placement selections and timing errors. Keep any subsequent tuning separate from this first validation pass.

@@ -1,22 +1,37 @@
 # StrikeLab
 
-StrikeLab explores how recorded soccer kicks can support technique analysis and actionable coaching feedback.
+StrikeLab analyzes an untrimmed MOV on the local CPU. It estimates the stationary ball location and first visible displacement during one intended kick. No manual regions, labels, network services or model weights are required for analysis.
 
 [Video analysis research and proposed proof of concept](video-analysis.md)
 
 ## Local setup
 
-Use uv (tested with 0.13.17) from the repository root. The lockfile targets Python 3.12. The original MOV files stay local in `footage/session-01/originals/`.
+Use uv (tested with 0.13.17) from the repository root. The lockfile targets Python 3.12. Use original recordings with an approximately fixed camera, a textured ball and visible turf before and after the kick.
 
 ```sh
 uv sync --locked
 uv run --locked python -m pytest
-uv run --locked python -m benchmarks.verify
 ```
 
-Verification checks SHA-256, decoded frame count, native dimensions, strictly increasing presentation timestamps and recorded frame interval statistics. The decoder yields every frame with its original PTS and rational time base. Coordinates use native image pixels with the origin at the top left.
+## Analyze a recording or directory
 
-On macOS, importing PyAV and OpenCV together can emit duplicate Objective-C class warnings from bundled FFmpeg libraries. The verification and historical benchmark paths use PyAV without importing OpenCV.
+```sh
+uv run --locked python -m strikelab footage/session-01/originals/IMG_2802.MOV -o outputs/single
+uv run --locked python -m strikelab footage/session-01/originals
+```
+
+Replace the example path with any local MOV or folder containing MOVs. Folder scans are nonrecursive. Outputs default to `outputs/analysis/`. Reusing an output folder replaces matching files. Keep personal results under the ignored `outputs/` directory.
+
+- Each recording gets a JSON report and PNG diagnostic. A directory also gets `review.png`. The three panels show the last supported stationary frame, predicted onset and next frame. Cyan marks the original ball circle and gold marks the central analysis region. The overlays stay fixed to show departure.
+- JSON stores the native pixel coordinates, zero-based frame indices and full presentation timeline. Multiply each integer in `video.pts` by the rational `video.time_base` for source seconds. The time of visible displacement can differ from foot contact.
+- `confirmed` means the appearance and translation checks passed without ambiguity flags. `uncertain` retains a prediction for review. `miss` means no supported event. `error` indicates an input or processing problem. Check `warnings` and `reason`. Input errors produce a nonzero exit after processing the remaining files.
+- The first pass samples at 5 Hz in a temporary directory and the second examines the selected region at every source frame. The decoder runs separately from OpenCV to avoid macOS FFmpeg library conflicts. Allow roughly 10 MiB of temporary disk per second of 1080p footage. The analysis assumes stable dimensions divisible by four and enough margin around the ball.
+
+Camera pans, occlusion, featureless balls, busy backgrounds and several plausible placements can cause misses or wrong selections. Leave several seconds before and after the intended kick. The pipeline does not estimate physical contact, speed or pose.
+
+## Session 01 regression checks
+
+For the original Session 01 files under `footage/session-01/originals/`, run `uv run --locked python -m benchmarks.verify` first. This checks hashes, dimensions, counts and timing. The [integrated benchmark](benchmarks/README.md#end-to-end-evaluation) scores saved results separately. All reference labels reside outside the analysis package.
 
 ## Historical benchmark
 
@@ -30,7 +45,7 @@ This replays the manual-region detector, including its historical failures. The 
 
 ## Movement at a known location
 
-Run `uv run --locked python -m benchmarks.movement` on the complete originals. The [method and limitations](benchmarks/README.md#known-location-movement) explain when a candidate needs review. Output stays in `outputs/session-01-movement.csv`. Automatic localization remains future work.
+Run `uv run --locked python -m benchmarks.movement` on the complete originals. The [method and limitations](benchmarks/README.md#known-location-movement) explain when a candidate needs review. Output stays in `outputs/session-01-movement.csv`.
 
 ## Automatic stationary ball localization
 
