@@ -1,0 +1,12 @@
+[project]
+name = "strikelab"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["av==19.1.0", "numpy==2.5.5", "opencv-python-headless==5.1.0.95"]
+
+[dependency-groups]
+dev = ["pytest==9.2.0"]
+
+[build-system]
+requires = ["uv_build==0.13.17"]
+build-backend = "uv_build"
