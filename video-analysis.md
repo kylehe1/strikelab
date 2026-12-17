@@ -1,0 +1,53 @@
+# Can StrikeLab measure a kick from phone video?
+
+Research reviewed December 15, 2026. The initial repository contained only a title in README.md. No footage or benchmark results are available. All experiments and thresholds below are proposals.
+
+**Start by measuring when a stationary ball visibly moves.** Compare native video review with a simple local tracker on the same clips. A reviewer can describe a run-up or follow-through from sparse samples. A trajectory requires consistent point identities and timestamps across frames. Plan for dedicated computer vision for those measurements unless testing demonstrates comparable accuracy and coverage from native review.
+
+## What OpenAI can do
+
+The [OpenAI video understanding guide](https://developers.openai.com/api/docs/guides/tools-video-understanding) currently lists GPT-6.3 Astra as the sole model supporting native video understanding in the Responses API. The model uses `video_read` to select segments, sampling rates and resolution. It can request frames and audio. A hosted MP4 upload via the Files API is the simplest trial. Alternatively, the client can return requested media while keeping the original local. Selected content still leaves the device.
+
+- **Review** — Ask for kick phases, visible evidence and uncertain observations. Check actual returned frame timestamps against the event. Requested sampling rates alone do not establish coverage. Record missing read results as unknown.
+- **Measurement** — The guide gives no guarantee of source-frame coverage, landmark accuracy or contact timing. Even a precise-looking timestamp could fall between observations. Audio can corroborate movement, but microphone distance, synchronization and unrelated sounds complicate timing.
+- **Cost and privacy** — Use short, consented clips. Count repeated reads, processed frames, audio and text usage. Delete hosted originals after testing or set expiration. For later coaching trials, send compact validated measurements first and add selected crops only when they resolve a specific question. Compare cost per usable result.
+
+## The time scale matters
+
+[Shinkai and colleagues](https://pubmed.ncbi.nlm.nih.gov/19276844/) measured 9.0 ± 0.4 ms of ball impact in their instep-kick study. This is an example, not a universal duration. At constant capture rates, frame spacing is 1,000 divided by fps.
+
+| Capture fps | Spacing | Expected sampling instants in 9 ms on average |
+| ---: | ---: | ---: |
+| 30 | 33.33 ms | 0.27 |
+| 60 | 16.67 ms | 0.54 |
+| 120 | 8.33 ms | 1.08 |
+| 240 | 4.17 ms | 2.16 |
+
+These averages assume random timing relative to impact and instantaneous exposures. At 60 fps the entire impact can occur between frames. Even 240 fps leaves little evidence for deformation or precise contact boundaries.
+
+- Favor bright light, short exposure, a fixed side view, and original 120–240 fps footage. Check blur, rolling shutter distortion, compression and whether the shoe hides the ball. Higher fps alone cannot fix a long exposure.
+- Preserve per-frame presentation timestamps. Verify capture versus playback speed for slow-motion exports. Flag duplicate frames, gaps and unknown time scaling. Interpolation adds no independent evidence.
+- A single side view supports projected distances and angles. Depth, lateral plant-foot spacing, true 3D joint rotation and force cannot be reliably inferred from this setup alone. Keep units in pixels or projected ball diameters until calibrated.
+
+## Smallest useful experiment
+
+**Question** — Can we locate the first visible ball displacement consistently, and how often must we abstain?
+
+1. Gather 10 short original clips of one player striking a stationary ball once per clip. Include two deliberately difficult views with occlusion or blur. Keep the ball, plant foot and kicking leg in frame. Use two clips for setup and reserve eight for evaluation. Derive 60 and 30 fps versions by dropping frames from the same source to isolate sampling effects. These are paired comparisons and do not simulate longer camera exposures.
+2. Before running either method, manually mark the last clearly stationary frame and first clearly displaced frame in each version. Label ambiguous cases separately. Mark visible ball centers around the event and repeat the labels independently to estimate human disagreement. Report the observation interval. Physical contact may begin earlier.
+3. **Native baseline** — Give Astra the trimmed clip without labels. Request the two timestamps, supporting observations or an explicit unknown. Log actual sampled timestamps, usage and latency. Repeat a few clips to check consistency. Skip uploads unless consent and API access are confirmed.
+4. **Local baseline** — Decode every original frame near the kick. Manually select the initial ball region, then try template matching in a bounded search area. Estimate stationary jitter before the kick. Require displacement beyond that jitter on two consecutive reliable frames and report the first. Reject weak matches and occlusions. Freeze thresholds after setup. Record manual initialization time as a cost.
+5. Save a local CSV with clip, method, frame timestamps, center coordinates, visibility and failure reason. Compare against labels by capture rate. Report median and worst absolute timing error in milliseconds, center error in ball diameters where available, interval widths, misses, abstentions and false calls on ambiguous clips. Count missing outputs explicitly.
+
+**Provisional decision rule** — On held-out high-rate footage, aim for first displacement within one source frame on at least 80% of clearly labeled clips, counting abstentions as misses, with no confident calls on ambiguous clips. Publish raw counts. A wide interval alone earns no credit. If human labels disagree by more than a frame, revise capture or labeling first. This pilot can reject weak approaches but cannot establish general accuracy.
+
+## Roadmap and decisions
+
+| Phase | Test | Decision before expanding |
+| --- | --- | --- |
+| 1. Ball movement | Run the paired pilot above. | Choose the simplest method meeting the timing and coverage targets. If both fail, inspect capture and tracking errors separately. |
+| 2. Foot paths | Trial [MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker) as a 33-landmark baseline. Compare ankle, heel and toe estimates to manual points through the swing. | Measure point error, left/right swaps and missing frames. Add a dedicated ball detector only if manual seeding or tracking failures warrant it. |
+| 3. Technique measures | Test projected plant-foot offset and kicking-leg trajectory across players and camera positions. | Validate repeatability against manual annotations. Require synchronized higher-speed reference footage before claiming contact accuracy. Discuss calibration or additional views for depth. |
+| 4. Coaching | Compare simple rules with model explanations grounded in verified observations. | Have a coach review evidence, usefulness and unsupported claims. Personalize only after repeatable within-player comparisons. |
+
+Before implementation, agree on available footage, acceptable cloud processing, the first measurement and tolerance. No runtime, model integration, storage architecture or interface has been selected.
