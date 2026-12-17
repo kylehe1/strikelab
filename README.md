@@ -26,4 +26,8 @@ On macOS, importing PyAV and OpenCV together can emit duplicate Objective-C clas
 uv run --locked python -m benchmarks.baseline
 ```
 
-This replays the manual-region detector, including its historical failures. Automatic localization and stationary-ball detection remain future work.
+This replays the manual-region detector, including its historical failures. The original algorithm remains available for regression testing.
+
+## Movement at a known location
+
+Run `uv run --locked python -m benchmarks.movement` on the complete originals. The [method and limitations](benchmarks/README.md#known-location-movement) explain when a candidate needs review. Output stays in `outputs/session-01-movement.csv`. Automatic localization remains future work.
