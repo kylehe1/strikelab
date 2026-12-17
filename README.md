@@ -17,3 +17,13 @@ uv run --locked python -m benchmarks.verify
 Verification checks SHA-256, decoded frame count, native dimensions, strictly increasing presentation timestamps and recorded frame interval statistics. The decoder yields every frame with its original PTS and rational time base. Coordinates use native image pixels with the origin at the top left.
 
 On macOS, importing PyAV and OpenCV together can emit duplicate Objective-C class warnings from bundled FFmpeg libraries. The verification and historical benchmark paths use PyAV without importing OpenCV.
+
+## Historical benchmark
+
+[Reproduce Session 01](benchmarks/README.md) with the verified originals.
+
+```sh
+uv run --locked python -m benchmarks.baseline
+```
+
+This replays the manual-region detector, including its historical failures. Automatic localization and stationary-ball detection remain future work.
