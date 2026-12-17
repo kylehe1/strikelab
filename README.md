@@ -31,3 +31,14 @@ This replays the manual-region detector, including its historical failures. The 
 ## Movement at a known location
 
 Run `uv run --locked python -m benchmarks.movement` on the complete originals. The [method and limitations](benchmarks/README.md#known-location-movement) explain when a candidate needs review. Output stays in `outputs/session-01-movement.csv`. Automatic localization remains future work.
+
+## Automatic stationary ball localization
+
+Run the [Step 4 benchmark](benchmarks/README.md#automatic-localization) independently of movement detection. It searches the full image across the recording and reports candidate positions in original pixels.
+
+```sh
+uv run --locked python -m benchmarks.sample
+uv run --locked python -m benchmarks.localization
+```
+
+Review `outputs/localization/review.png` and `outputs/localization/results.csv`. All sampled images and generated diagnostics stay local.
