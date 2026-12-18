@@ -57,3 +57,27 @@ uv run --locked python -m benchmarks.localization
 ```
 
 Review `outputs/localization/review.png` and `outputs/localization/results.csv`. All sampled images and generated diagnostics stay local.
+
+## Prepare video conservatively (Milestone 1.5)
+
+Use a direct, unretimed high-frame-rate MOV. The default request is 5 source seconds before visible displacement and 3 seconds after it. A quiet-boundary check and keyframe alignment can extend either side. A stop without a new file means use the original.
+
+```sh
+# Estimate one proposed cut, without writing video
+uv run --locked python -m strikelab.prepare footage/session-01/originals/IMG_2802.MOV --preview
+
+# Prepare one native clip with a longer lead
+uv run --locked python -m strikelab.prepare footage/session-01/originals/IMG_2802.MOV --before 7 --after 3
+
+# Batch, including optional silent slow-motion review copies
+uv run --locked python -m strikelab.prepare footage/session-01/originals --playback
+
+# Override the playback speed and the normal-speed transition points
+uv run --locked python -m strikelab.prepare recording.MOV --playback --speed 0.25 --slow-before 0.75 --slow-after 0.6
+```
+
+Each invocation prints a new directory under `outputs/prepared/` (change the parent with `-o`). Check `report.json`, `report.csv`, `review.jpg` and the full-size sheets under `diagnostics/`. The preview estimate is duration-based. Native output uses packet copying, and actual byte savings depend on bitrate and removed auxiliary tracks.
+
+Only `native/` contains verified analysis clips. For a trimmed recording, add `first_source_frame` to its zero-based frame index and `source_pts_offset` to its PTS in the reported time base. For every other status, keep using the original. `playback/` is silent, has altered timing and must never feed analysis. Optional playback is generated only for verified trims.
+
+Originals remain untouched. Generated copies consume additional disk. Review the complete approach and recovery against the original before adopting any cut. Automated checks cannot establish full technique coverage. See [verification, audio and metadata limits](benchmarks/README.md#conservative-preparation).

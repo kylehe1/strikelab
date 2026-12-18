@@ -6,3 +6,4 @@
 - Include README.md and video-analysis.md in the initial project documentation and maintain them as the project evolves.
 - Push completed, verified changes to GitHub at the end of each approved implementation phase. Never force-push or rewrite history without explicit user approval.
 - Report commits and push status in the completion summary. Stop at the approved scope and discuss major architectural changes before implementation.
+- Preserve the Session 01 original recordings indefinitely. Never replace or delete a source recording automatically. Any future source deletion requires separate explicit human approval. Keep native outputs, review copies and diagnostics separate from sources. Do not remove existing caches or unrelated files without approval.

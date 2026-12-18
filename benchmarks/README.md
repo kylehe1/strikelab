@@ -141,3 +141,56 @@ The Kick 06 center moved from (1508, 932) to (1521.5, 861.5), a 71.8 px differen
 Freeze the detector and sizing rule before collecting a new session. Include original 60, 120 and 240 fps recordings, both feet, new players and ball patterns, side and rear views, near and distant placements, hard shadows, low contrast and modest camera shake. Include repeated placements, long occlusions, several visible balls and no-kick controls such as a walk-by or a ball moved only during setup. Record several seconds on both sides of the intended kick.
 
 Have two reviewers independently identify the intended ball, annotate several stationary frames per placement and mark the last visible stationary frame and earliest displacement before seeing predictions. Record disagreements and ambiguous intervals. Score frozen predictions by perspective, rate and visibility. Report abstentions, confirmed-only coverage, false triggers per negative clip, premature placement selections and timing errors. Keep any subsequent tuning separate from this first validation pass.
+
+## Conservative preparation
+
+Run [the preparation CLI](../README.md#prepare-video-conservatively-milestone-15) with unedited iPhone originals. Use only material whose presentation timeline reflects capture time. Durations use rational PTS differences. The tool abstains below 50 average fps because Session 01's previous 30 fps exports were slowed. It cannot reliably infer capture timing from an arbitrary retimed high-rate export.
+
+### Selection and safeguards
+
+Preparation requests an optional audit from Milestone 1. The normal detector still selects exactly the same ball and event. Audit mode additionally checks other supplied-by-detector regions in the same high-rate pass. Multiple supported departures, a secondary location scoring at least half as highly as the selection, or excess competing regions block trimming. This can conservatively reject a shadow or a background object. A low score, uncertain movement, inadequate lead or recovery, failed detection or a short source also leaves the recording intact.
+
+A five-second lead can start during a walk-back. Starting from the requested bounds, search outward at 5 Hz for three quiet intervals. Each observation compares 160 × 90 grayscale views after removing a global brightness shift. A change above 20 levels at 25 or more pixels is activity. This safeguard can include setup and return-to-camera footage. It can miss small, slow or distant movements. When no quiet segment exists on one side, use that source edge. The detector has no model of human intent, pose or gait.
+
+### Native media contract
+
+PyAV uses FFmpeg stream copy. [FFmpeg's seeking documentation](https://ffmpeg.org/ffmpeg.html#Main-options) explains why a requested cut may fall between access points. Frame-exact arbitrary cuts can require re-encoding dependent frames. StrikeLab instead starts at a preceding random-access point and ends at a complete presentation prefix, accounting for HEVC leading pictures in decode order. No transcoding, rate conversion or interpolation is performed. The stop index is exclusive.
+
+- Use H.264 or HEVC MOV with one supported video stream and zero video origin. Require a one-to-one mapping between source packets and decoded presentation timestamps. Fail closed on ambiguous mappings or inexact audio rescaling.
+- Compare the sequence of encoded packet SHA-256 digests and translated PTS for video and primary AAC. Decode the audio, verify native dimensions, color fields, pixel format, sample aspect ratio and display matrix. The first included AAC packet keeps its original relative timestamp. A partial AAC packet at a cut can leave up to one packet interval at the edge. Initial AAC priming packets are preserved when starting at frame zero.
+- Preserve the encoded image payload and the compatible camera and creation metadata. The MOV container is rebuilt. The auxiliary Apple APAC spatial track lacks a usable PyAV codec context. It, timed sensor tracks and location tags are omitted. Dolby Vision configuration atoms may be omitted even where the HEVC payload and HLG color fields survive. Keep originals for archival, spatial audio and HDR presentation.
+- Decode the entire candidate, require the expected number of frames, identical time base and the exact vector of rebased presentation timestamps. This also validates every variable interval. An open-GOP start can change the initial decode timestamp gap, so a container-derived average rate can differ slightly. Use PTS for measurements.
+- Rerun the default automatic pipeline. Accept only a confirmed replay mapping to the exact original onset. Reject failed proposals without replacing any source. Hash the original before and after. A new unique run folder prevents clobbering earlier outputs.
+- A successful technical check does not approve a trim. All rows start with human review pending. Check the frame immediately outside each proposed cut, examine the original around boundaries and review the full sequence. The contact sheet samples cannot prove coverage.
+
+### Optional playback
+
+The review copy stream-copies video without audio. It expands presentation and decode times only inside the requested interval, defaulting to 0.5 seconds either side of displacement. Nominal 60, 120 and 240 fps use 1/2, 1/4 and 1/8 speed respectively. This keeps all frames. The slow section therefore plays at about 30 frames per real playback second. The rest retains native speed. Verify the retimed packet sequence and each decoded frame time independently. A review failure leaves the verified native copy available.
+
+### Reproduction
+
+Run `uv run --locked python -m pytest`, `uv run --locked python -m benchmarks.baseline` and the batch preparation command. Compare each source hash to `session-01/recordings.csv`, and compare each automatic onset with the saved Milestone 1 results. The CLI never reads benchmark labels. For retained originals no video copy is created. Effective working-set bytes are generated native sizes plus the original sizes of skipped files. Actual disk use also includes all originals, optional review copies and diagnostics.
+
+### Session 01 preparation results
+
+With default bounds and optional playback, 8 native copies passed. All 19,596 retained frames in these copies preserved source presentation timing, and all 8 confirmed replay indices mapped exactly to the original prediction. The source hashes matched for all 13 recordings. The only 60 fps source remained full. The new clips cover 120 and 240 fps material. Nominal rates and presentation intervals were unchanged, while the container average estimates for the copies ranged from 119.662–119.763 and 239.621–239.898 fps respectively. The first retained AAC packet started 0–17.58 ms into the clips with its source-relative timestamp preserved.
+
+| Kick | Source range [first, stop) | Output onset | Source onset | Decision |
+| --- | --- | ---: | ---: | --- |
+| 01 | Full | — | 750 | Additional departure in another candidate |
+| 02 | [116, 2085) | 1467 | 1583 | Verified |
+| 03 | [232, 1505) | 858 | 1090 | Verified |
+| 04 | [236, 3537) | 2297 | 2533 | Verified |
+| 05 | [0, 3065) | 2210 | 2210 | Verified |
+| 06 | [472, 3301) | 1634 | 2106 | Verified |
+| 07 | Full | — | 1104 | Competing placement and additional departure |
+| 08 | Full | — | 846 | Activity and keyframes left no safe reduction |
+| 09 | Full | — | 1501 | Uncertain translation |
+| 10 | [116, 1853) | 1245 | 1361 | Verified |
+| 11 | [236, 3065) | 1871 | 2107 | Verified |
+| 12 | [236, 2829) | 1665 | 1901 | Verified |
+| 13 | Full | — | 2425 | Low localization score |
+
+The prospective analysis set uses 33,128 of 42,486 frames and 885.64 MB of 1,152.15 MB. This is a 22.0% reduction in frame workload and a 23.1% reduction in working-set bytes. The run actually added 514.48 MB of native clips, 512.32 MB of optional review copies and 12.91 MB of JPEG sheets alongside the originals. The batch took 279.56 seconds on the development machine. These figures exclude other prior project outputs.
+
+Boundary previews showed no obvious truncated approaches or follow-throughs. Some source views already crop the body. Human review remains pending. Keep the complete originals for validation. Include longer approaches, multiple actions, camera movement, deliberate early stops and no-kick controls in an independent session.
