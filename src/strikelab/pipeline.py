@@ -85,7 +85,7 @@ def compatible(events, first, last, pts, base):
                abs((pts[e.onset]-pts[last])*base) <= Fraction(3, 5)]
 
 
-def analyze(path, worker):
+def analyze(path, worker, *, audit=None):
     from .ball import locate
 
     result = dict(recording=path.name, status="miss", reason=None, warnings=[])
@@ -97,6 +97,14 @@ def analyze(path, worker):
                                time_base=str(base), pts=pts,
                                mean_fps=float((len(pts)-1)/((pts[-1]-pts[0])*base)))
         balls = locate(frames)
+        if audit is not None:
+            import cv2
+            small = np.stack([cv2.resize(f, (160, 90), interpolation=cv2.INTER_AREA)
+                              for f in frames]).astype(np.float32)
+            changes = np.diff(small, axis=0)
+            changes -= np.median(changes, axis=(1, 2), keepdims=True)
+            audit["samples"] = indices
+            audit["active"] = ((np.abs(changes) > 20).sum(axis=(1, 2)) >= 25).tolist()
         del frames
 
     def stamp(index):
@@ -121,7 +129,25 @@ def analyze(path, worker):
     if min(region.x, region.y, shape[1]-region.x, shape[0]-region.y) < 3*region.half:
         result["reason"] = "Insufficient image margin around ball"
         return result, []
-    [events] = worker.submit(measure, path, [region], base, pts).result()
+    regions = [region]
+    if audit is not None:
+        # Audit other placements without changing the preferred region or prediction.
+        audit["ambiguity"] = []
+        for other in balls[1:]:
+            if other.confidence >= .5*ball.confidence:
+                audit["ambiguity"].append("Competing placement")
+            candidate = region_for(other)
+            margin = min(candidate.x, candidate.y, shape[1]-candidate.x, shape[0]-candidate.y)
+            if margin >= 3*candidate.half and candidate not in regions:
+                if len(regions) >= 5:
+                    audit["ambiguity"].append("Too many placements to disambiguate")
+                    break
+                regions.append(candidate)
+    events, *others = worker.submit(measure, path, regions, base, pts).result()
+    if audit is not None:
+        audit["departures"] = [e.onset for group in [events, *others] for e, _ in group]
+        if len(audit["departures"]) > 1:
+            audit["ambiguity"].append("Multiple plausible departures")
     matches = compatible(events, first, last, pts, base)
     if not matches:
         result["reason"] = ("No departure near selected placement" if events else
