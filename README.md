@@ -81,3 +81,5 @@ Each invocation prints a new directory under `outputs/prepared/` (change the par
 Only `native/` contains verified analysis clips. For a trimmed recording, add `first_source_frame` to its zero-based frame index and `source_pts_offset` to its PTS in the reported time base. For every other status, keep using the original. `playback/` is silent, has altered timing and must never feed analysis. Optional playback is generated only for verified trims.
 
 Originals remain untouched. Generated copies consume additional disk. Review the complete approach and recovery against the original before adopting any cut. Automated checks cannot establish full technique coverage. See [verification, audio and metadata limits](benchmarks/README.md#conservative-preparation).
+
+[Milestone 1.5 window comparison](benchmarks/windows.md) covers the experimental 6 s and 4.5 s proposals, replay failures and local visual review workflow. The default remains 5 s before displacement and 3 s after, with the original quiet-interval guard.
