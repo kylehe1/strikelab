@@ -83,3 +83,7 @@ Only `native/` contains verified analysis clips. For a trimmed recording, add `f
 Originals remain untouched. Generated copies consume additional disk. Review the complete approach and recovery against the original before adopting any cut. Automated checks cannot establish full technique coverage. See [verification, audio and metadata limits](benchmarks/README.md#conservative-preparation).
 
 [Milestone 1.5 window comparison](benchmarks/windows.md) covers the experimental 6 s and 4.5 s proposals, replay failures and local visual review workflow. The default remains 5 s before displacement and 3 s after, with the original quiet-interval guard.
+
+## Experimental pose benchmark
+
+The [Kick 04 feasibility gate](benchmarks/pose.md) runs MediaPipe Full in an isolated Python project using the original timeline. It is opt-in. Both modes showed foot identity errors during the swing. Use the existing ball analysis and preparation commands unchanged.

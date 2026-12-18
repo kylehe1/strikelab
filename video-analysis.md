@@ -51,3 +51,7 @@ These averages assume random timing relative to impact and instantaneous exposur
 | 4. Coaching | Compare simple rules with model explanations grounded in verified observations. | Have a coach review evidence, usefulness and unsupported claims. Personalize only after repeatable within-player comparisons. |
 
 Before implementation, agree on available footage, acceptable cloud processing, the first measurement and tolerance. No runtime, model integration, storage architecture or interface has been selected.
+
+## Initial foot tracking evidence
+
+The [Session 01 pose pilot](benchmarks/pose.md) found continuous pose returns near Kick 04 displacement but visible confusion between the kicking and planted shoes. A smooth, high-visibility trajectory can follow the wrong limb. Preserve native presentation times and independent anatomical references. Defer foot measurements and lag claims until the identity failures and blind labels are reviewed.

@@ -194,3 +194,7 @@ With default bounds and optional playback, 8 native copies passed. All 19,596 re
 The prospective analysis set uses 33,128 of 42,486 frames and 885.64 MB of 1,152.15 MB. This is a 22.0% reduction in frame workload and a 23.1% reduction in working-set bytes. The run actually added 514.48 MB of native clips, 512.32 MB of optional review copies and 12.91 MB of JPEG sheets alongside the originals. The batch took 279.56 seconds on the development machine. These figures exclude other prior project outputs.
 
 Boundary previews showed no obvious truncated approaches or follow-throughs. Some source views already crop the body. Human review remains pending. Keep the complete originals for validation. Include longer approaches, multiple actions, camera movement, deliberate early stops and no-kick controls in an independent session.
+
+## Offline pose feasibility
+
+See the [Kick 04 pilot](pose.md) for the isolated environment, source-frame contract, blind review and diagnostics. This benchmark has no role in detecting ball movement or selecting video trims.
