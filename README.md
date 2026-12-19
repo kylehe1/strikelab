@@ -87,3 +87,17 @@ Originals remain untouched. Generated copies consume additional disk. Review the
 ## Experimental pose benchmark
 
 The [Kick 04 feasibility gate](benchmarks/pose.md) runs MediaPipe Full in an isolated Python project using the original timeline. It is opt-in. Both modes showed foot identity errors during the swing. Use the existing ball analysis and preparation commands unchanged.
+
+### Local ankle review
+
+From the repository root, with the existing Kick 04 packet in `outputs/pose/ankle-review/packet/`, run
+
+```sh
+.venv/bin/python -m benchmarks.annotate
+```
+
+Keep the terminal open. If the browser does not open, visit `http://127.0.0.1:8765/`. Use a unique reviewer ID and one tab per review. Drafts stay in that browser profile, keyed by packet and ID. Use the same browser and ID to resume.
+
+Mark the athlete’s left supporting ankle, then right kicking ankle, just above the shoe collar. Use **Full frame** for context and **Feet** for placement. Choose each state and uncertainty radius in original pixels, or mark an unresolvable point and still choose its state. Choose frame quality and note side differences. **Incomplete** finds unfinished frames.
+
+**Finish / Save CSV** creates a new file under `outputs/pose/ankle-review/` and shows its exact path. Repeated exports get numeric suffixes. No spreadsheet editing or model run is needed. Stop the launcher with Ctrl+C.

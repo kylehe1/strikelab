@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StrikeLab · Ankle review</title>
+<style>
+*{box-sizing:border-box}
+body{background:#10171d;color:#eff5f7;font:15px/1.4 system-ui;margin:0;padding:14px 18px}
+header,nav,footer,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+header{border-bottom:1px solid #36424b;padding-bottom:12px}
+header strong{letter-spacing:.05em;color:#9cf0bd}
+small,p,label,#saved{color:#bed0d9}
+button,input,select,textarea{background:#24303b;border:1px solid #485866;border-radius:7px;padding:8px;color:inherit;font:inherit}
+button,select{cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#394c5a}
+:focus-visible{outline:2px solid #b7efc7}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:#9cf0bd;color:#102119;font-weight:650}
+.primary:hover{background:#b6f5d0}
+.push{margin-left:auto}
+main{display:grid;grid-template-columns:minmax(0,1fr) 304px;gap:18px;margin-top:14px}
+h1{font-size:21px;margin:0}
+h2{margin:0;font-size:18px}
+p{margin:6px 0 12px}
+#stage{position:relative;display:grid;place-items:center;background:#070c0f;height:calc(100dvh - 275px);min-height:290px;border-radius:9px;overflow:hidden;margin:12px 0}
+#photo{display:block;position:absolute;max-width:100%;max-height:100%;cursor:crosshair;user-select:none}
+canvas{position:absolute;inset:0;pointer-events:none}
+.side{border:1px solid #455464;border-radius:9px;padding:10px 12px;margin-bottom:10px}
+.side.active{border-color:var(--tone);box-shadow:inset 3px 0 var(--tone)}
+.side b{color:var(--tone)}
+.side .row{margin-top:7px}
+.side input{width:86px;display:block}
+.side .radii{display:flex;gap:5px;margin-top:6px}
+.radii button{flex:1;padding:3px 0}
+.side select{width:100%}
+.side label{display:block;flex:1}
+.side button{padding:5px 8px;font-size:14px}
+#left{--tone:#5ceafa} #right{--tone:#ffb070}
+#quality,textarea{display:block;width:100%;margin:4px 0 8px}
+textarea{resize:vertical;height:52px}
+#frames{display:flex;gap:5px;flex-wrap:wrap}
+#frames button{padding:6px 9px;font-variant-numeric:tabular-nums}
+.done{color:#9cf0bd;border-color:#65b087}
+#frames [aria-current=true]{outline:2px solid white}
+#notice{overflow-wrap:anywhere;color:#ffd296;margin-top:9px}
+dialog{background:#17232c;border:1px solid #53616c;border-radius:12px;color:inherit;width:min(430px,94vw)}
+dialog::backdrop{background:#060b10db}
+dialog label{display:block;margin-top:12px}
+dialog input,dialog select{display:block;margin:4px 0;width:100%}
+#motion{width:min(900px,94vw)}
+#movie{width:100%;display:block;margin-top:10px}
+#finish{width:100%}
+@media(max-width:940px){main{grid-template-columns:1fr} #stage{height:55vh}}
+@media(max-height:800px){body{font-size:14px;padding:10px} .side{padding:7px 10px} #stage{height:calc(100dvh - 255px)}}
+</style>
+<header><strong>STRIKELAB</strong> Ankle review <span id="saved" class="push" role="status"></span>
+<button id="identity">Reviewer</button></header>
+<main>
+<section>
+<div class="row"><h1 id="prompt">Choose a reviewer</h1><span class="push" id="progress"></span></div>
+<p>Click the ankle center just above the shoe collar. Follow the athlete’s own left and right.</p>
+<nav>
+<button id="crop">Feet</button><button id="full">Full frame</button><button id="play">Slow motion</button>
+<button id="undo" class="push">Undo</button>
+</nav>
+<div id="stage"><img id="photo" alt="Source frame" draggable="false"><canvas id="marks"></canvas></div>
+<footer><button id="prev">‹ Prev</button><div id="frames"></div><button id="next">Next ›</button>
+<button id="incomplete" class="push">Incomplete</button></footer>
+</section>
+<aside>
+<div id="sides"></div>
+<label>Image quality<select id="quality"><option value="">Choose quality</option></select></label>
+<label>Notes · optional<textarea id="notes" placeholder="Mention any side differences" maxlength="1000"></textarea></label>
+<button id="finish" class="primary">Finish / Save CSV</button>
+<div id="notice" role="status"></div>
+</aside>
+</main>
+<dialog id="setup">
+<form id="profile">
+<h2>Reviewer details</h2>
+<p>Use a unique ID to start or resume a draft in this browser. Drafts stay local.</p>
+<label>Reviewer ID<input id="reviewer" value="Kyle" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,39}" title="Start with a letter or number. Use letters, numbers, hyphens or underscores."></label>
+<label>Review date<input id="day" type="date" required></label>
+<label>Prior exposure to results<select id="exposure" required><option value="">Choose exposure</option></select></label>
+<p id="resume"></p>
+<button class="primary" id="begin" disabled>Start review</button>
+</form>
+</dialog>
+<dialog id="motion"><div class="row"><h2>Continuity only</h2><button class="push" id="close">Back to photo</button></div>
+<img id="movie" alt="Unmarked slow motion"></dialog>
+<dialog id="result"><h2 id="resultTitle"></h2><p id="message" style="overflow-wrap:anywhere"></p>
+<button id="return">Back to review</button></dialog>
+<script src="/review.js"></script>
+</html>

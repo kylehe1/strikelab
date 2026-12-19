@@ -55,3 +55,9 @@ Before implementation, agree on available footage, acceptable cloud processing, 
 ## Initial foot tracking evidence
 
 The [Session 01 pose pilot](benchmarks/pose.md) found continuous pose returns near Kick 04 displacement but visible confusion between the kicking and planted shoes. A smooth, high-visibility trajectory can follow the wrong limb. Preserve native presentation times and independent anatomical references. Defer foot measurements and lag claims until the identity failures and blind labels are reviewed.
+
+### Kick 04 ankle annotation
+
+The [local reviewer](README.md#local-ankle-review) uses only unmarked stills and a slow animation for continuity. It preserves the template frame, PTS, time base and crop metadata. For either axis, a crop pixel center maps to `origin + (pixel + 0.5) / zoom - 0.5`. Uncertainty is a radius in original pixels. Unresolvable ankles keep their state with blank measurements and a side-specific note.
+
+The ten frames were selected after inspecting results. Record each reviewer’s prior exposure. These labels can clarify individual examples, but this sample cannot establish an overall error rate.
