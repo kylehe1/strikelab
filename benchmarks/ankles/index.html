@@ -75,14 +75,14 @@ dialog input,dialog select{display:block;margin:4px 0;width:100%}
 <div id="notice" role="status"></div>
 </aside>
 </main>
-<dialog id="setup">
+<dialog id="setup" data-packet="{{packet}}">
 <form id="profile">
 <h2>Reviewer details</h2>
 <p>Use a unique ID to start or resume a draft in this browser. Drafts stay local.</p>
 <label>Reviewer ID<input id="reviewer" value="Kyle" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,39}" title="Start with a letter or number. Use letters, numbers, hyphens or underscores."></label>
 <label>Review date<input id="day" type="date" required></label>
 <label>Prior exposure to results<select id="exposure" required><option value="">Choose exposure</option></select></label>
-<p id="resume"></p>
+<p id="resume" role="status">Loading review… If this persists, restart the launcher and reload.</p>
 <button class="primary" id="begin" disabled>Start review</button>
 </form>
 </dialog>

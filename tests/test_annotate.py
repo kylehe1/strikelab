@@ -91,9 +91,9 @@ def test_loopback_routes(local_server):
     assert local_server.server_address[0] == "127.0.0.1"
     conn = HTTPConnection(*local_server.server_address, timeout=5)
     for method, path, headers, expected in [
-        ("GET", "/packet", {}, 200), ("GET", "/0.png", {}, 200),
+        ("GET", "/", {}, 200), ("GET", "/packet", {}, 404), ("GET", "/0.png", {}, 200),
         ("GET", "/../README.md", {}, 404), ("GET", "/ankles.csv", {}, 404),
-        ("GET", "/packet", {"Host": "other"}, 403),
+        ("GET", "/", {"Host": "other"}, 403),
         ("POST", "/finish", {"Origin": "https://other"}, 403),
     ]:
         conn.request(method, path, headers=headers)

@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const sides = ["left", "right"];
 const names = {left:"Left · supporting", right:"Right · kicking"};
-let packet, draft, active, ready = false, crop = true;
+let draft, active, ready = false, crop = true;
 let historyRows = [];
 const current = () => draft.answers[draft.index];
 const frame = () => packet.frames[draft.index];
@@ -258,7 +258,6 @@ function read(id) {
 }
 
 function identify() {
-  if (!packet) return;
   const id = $("reviewer").value.trim();
   const previous = read(id);
   $("day").value = previous?.day ?? new Date().toLocaleDateString("sv-SE");
@@ -293,8 +292,8 @@ $("identity").onclick = () => {
   $("setup").showModal();
 };
 $("reviewer").oninput = identify;
-fetch("/packet").then(r => r.json()).then(config => {
-  packet = config;
+const packet = JSON.parse($("setup").dataset.packet);
+try {
   sides.forEach(setupSide);
   packet.quality.forEach(v => $("quality").add(new Option(v,v)));
   packet.exposure.forEach(v => $("exposure").add(new Option(v,v)));
@@ -310,4 +309,8 @@ fetch("/packet").then(r => r.json()).then(config => {
   identify();
   $("begin").disabled = false;
   if (previous && read(previous)) openDraft(previous,read(previous));
-}).catch(() => { $("resume").textContent = "Check the launcher and enable local browser storage."; });
+} catch (error) {
+  $("resume").textContent = error.name === "SecurityError"
+    ? "Allow local site storage for 127.0.0.1 and reload to use drafts."
+    : "Review setup failed · " + error.message;
+}

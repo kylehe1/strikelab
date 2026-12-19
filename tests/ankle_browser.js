@@ -36,6 +36,10 @@
   }
   if (!sessionStorage.getItem("tested")) {
     check($("exposure").disabled && $("exposure").value==="both","Kyle exposure");
+    $("begin").click();
+    await until(() => ready);
+    check(draft.reviewer==="Kyle" && draft.exposure==="both" && !$("setup").open,"default start");
+    $("identity").click();
     start("Tester");
     await until(() => ready);
     check($("photo").naturalHeight===1280 && draft.index===0,"first image");

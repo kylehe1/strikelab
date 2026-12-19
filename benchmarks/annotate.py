@@ -3,6 +3,7 @@
 import csv
 from datetime import date
 import hashlib
+from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
@@ -106,7 +107,9 @@ def export(folder, rows, key, data):
 
 def serve(packet, output, port=8765):
     rows, config, assets = packet_data(packet)
-    assets.update({"/": UI/"index.html", "/review.js": UI/"review.js"})
+    assets["/review.js"] = UI/"review.js"
+    page = (UI/"index.html").read_text(encoding="utf-8")
+    page = page.replace("{{packet}}", escape(json.dumps(config))).encode("utf-8")
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, obj):
@@ -131,12 +134,13 @@ def serve(packet, output, port=8765):
         def do_GET(self):
             if not self.allowed():
                 return self.send_error(403)
-            if self.path == "/packet":
-                return self.reply(200, config)
+            if self.path == "/":
+                self.headers_for(200, "text/html; charset=utf-8", len(page))
+                return self.wfile.write(page)
             file = assets.get(self.path)
             if not file:
                 return self.send_error(404)
-            mime = {".html": "text/html; charset=utf-8", ".js": "text/javascript",
+            mime = {".js": "text/javascript",
                     ".png": "image/png", ".apng": "image/apng"}[file.suffix]
             with file.open("rb") as src:
                 self.headers_for(200, mime, file.stat().st_size)
