@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>StrikeLab · Ankle review</title>
+<title>StrikeLab · Kick {{kick}} · Ankle review</title>
 <style>
 *{box-sizing:border-box}
 body{background:#10171d;color:#eff5f7;font:15px/1.4 system-ui;margin:0;padding:14px 18px}
@@ -53,7 +53,7 @@ dialog input,dialog select{display:block;margin:4px 0;width:100%}
 @media(max-width:940px){main{grid-template-columns:1fr} #stage{height:55vh}}
 @media(max-height:800px){body{font-size:14px;padding:10px} .side{padding:7px 10px} #stage{height:calc(100dvh - 255px)}}
 </style>
-<header><strong>STRIKELAB</strong> Ankle review <span id="saved" class="push" role="status"></span>
+<header><strong>STRIKELAB</strong> Kick {{kick}} · Ankle review <span id="saved" class="push" role="status"></span>
 <button id="identity">Reviewer</button></header>
 <main>
 <section>
@@ -77,11 +77,11 @@ dialog input,dialog select{display:block;margin:4px 0;width:100%}
 </main>
 <dialog id="setup" data-packet="{{packet}}">
 <form id="profile">
-<h2>Reviewer details</h2>
+<h2>Kick {{kick}} · Reviewer details</h2>
 <p>Use a unique ID to start or resume a draft in this browser. Drafts stay local.</p>
 <label>Reviewer ID<input id="reviewer" value="Kyle" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,39}" title="Start with a letter or number. Use letters, numbers, hyphens or underscores."></label>
 <label>Review date<input id="day" type="date" required></label>
-<label>Prior exposure to results<select id="exposure" required><option value="">Choose exposure</option></select></label>
+<label>Prior exposure to this kick’s results<select id="exposure" required><option value="">Choose exposure</option></select></label>
 <p id="resume" role="status">Loading review… If this persists, restart the launcher and reload.</p>
 <button class="primary" id="begin" disabled>Start review</button>
 </form>

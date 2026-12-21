@@ -65,3 +65,7 @@ The ten frames were selected after inspecting results. Record each reviewer’s 
 ### Heavy IMAGE follow-up
 
 On six deliberately selected challenging Kick 04 stills, the median right ankle error fell from 297.1 px with Full IMAGE to 10.6 px with Heavy. On control frame 2566 the Heavy estimate fell near the bent leg instead of the extended kicking ankle, with 292.4 px error despite returning an in-frame landmark. The control left median also increased by 1.3 px. The [comparison](benchmarks/pose.md#heavy-image-comparison) failed the predeclared criteria. These informed, single-reviewer examples cannot establish reliability across recordings or over time.
+
+### Independent Session 01 packet handling
+
+The [separate review packets](README.md#separate-ankle-review-packets) isolate browser drafts and CSV exports by kick. Record exposure independently for each packet. Keep original timestamps and all selected frames, including obscured ankles. Freeze human responses before inspecting pose output.

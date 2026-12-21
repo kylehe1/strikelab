@@ -261,7 +261,7 @@ function identify() {
   const id = $("reviewer").value.trim();
   const previous = read(id);
   $("day").value = previous?.day ?? new Date().toLocaleDateString("sv-SE");
-  $("exposure").disabled = id.toLowerCase() === "kyle";
+  $("exposure").disabled = packet.kick === "04" && id.toLowerCase() === "kyle";
   $("exposure").value = $("exposure").disabled ? "both" : previous?.exposure ?? "";
   $("resume").textContent = previous ? "Resume this reviewer's local draft." : "New draft";
 }

@@ -1,5 +1,6 @@
 """Loopback-only point review for an existing ankle packet."""
 
+import argparse
 import csv
 from datetime import date
 import hashlib
@@ -13,6 +14,11 @@ from shutil import copyfileobj
 import webbrowser
 
 PACKET = Path("outputs/pose/ankle-review/packet")
+PACKETS = {
+    "04": (PACKET, 8765),
+    "05": (PACKET.parent/"paired-01/05/packet", 8766),
+    "09": (PACKET.parent/"paired-01/09/packet", 8767),
+}
 UI = Path(__file__).with_name("ankles")
 HEADER = ("frame pts base crop_x crop_y zoom left_state left_x left_y left_uncertainty_px "
           "right_state right_x right_y right_uncertainty_px quality notes reviewer prior_exposure").split()
@@ -55,13 +61,13 @@ def number(value, limit):
     return value
 
 
-def export(folder, rows, key, data):
+def export(folder, rows, key, data, *, kick="04"):
     reviewer = data["reviewer"]
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", reviewer):
         raise ValueError("Invalid reviewer ID")
     day = date.fromisoformat(data["day"]).isoformat()
     exposure = data["exposure"]
-    if exposure not in OPTIONS["exposure"] or (reviewer.lower() == "kyle" and exposure != "both"):
+    if exposure not in OPTIONS["exposure"] or (kick == "04" and reviewer.lower() == "kyle" and exposure != "both"):
         raise ValueError("Check prior exposure")
     if data["key"] != key or len(data["answers"]) != len(rows):
         raise ValueError("Packet mismatch")
@@ -93,9 +99,10 @@ def export(folder, rows, key, data):
             notes.append(note)
         writer.writerow(row + [answer["quality"], " | ".join(notes), f"{reviewer} {day}", exposure])
     # Exclusive creation also protects against another window saving at the same time.
+    prefix = "ankles" if kick == "04" else f"ankles-{kick}"
     for n in range(1, 10001):
         suffix = "" if n == 1 else f"-{n}"
-        target = folder/f"ankles-{reviewer}-{day}{suffix}.csv"
+        target = folder/f"{prefix}-{reviewer}-{day}{suffix}.csv"
         try:
             with target.open("x", encoding="utf-8", newline="") as file:
                 file.write(output.getvalue())
@@ -105,11 +112,14 @@ def export(folder, rows, key, data):
     raise ValueError("Export limit reached")
 
 
-def serve(packet, output, port=8765):
+def serve(packet, output, port=8765, *, kick="04"):
     rows, config, assets = packet_data(packet)
+    config["kick"] = kick
+    if kick != "04":
+        config["key"] = kick + "-" + config["key"]
     assets["/review.js"] = UI/"review.js"
     page = (UI/"index.html").read_text(encoding="utf-8")
-    page = page.replace("{{packet}}", escape(json.dumps(config))).encode("utf-8")
+    page = page.replace("{{kick}}", kick).replace("{{packet}}", escape(json.dumps(config))).encode("utf-8")
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, obj):
@@ -156,7 +166,7 @@ def serve(packet, output, port=8765):
                 if not 0 < size <= 65536:
                     raise ValueError
                 data = json.loads(self.rfile.read(size))
-                target = export(output, rows, config["key"], data)
+                target = export(output, rows, config["key"], data, kick=kick)
             except (ValueError, KeyError, TypeError, OverflowError):
                 return self.reply(400, {"error": "Check the reviewer and complete every frame."})
             except OSError:
@@ -167,7 +177,11 @@ def serve(packet, output, port=8765):
 
 
 if __name__ == "__main__":
-    with serve(PACKET, PACKET.parent) as server:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kick", choices=PACKETS, default="04")
+    kick = parser.parse_args().kick
+    packet, port = PACKETS[kick]
+    with serve(packet, packet.parent, port, kick=kick) as server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"Ankle review · {url} · Ctrl+C to stop", flush=True)
         webbrowser.open(url)

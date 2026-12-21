@@ -104,7 +104,8 @@ def test_loopback_routes(local_server):
 
 
 @pytest.mark.skipif(not os.getenv("ANKLE_TEST_CHROME"), reason="opt-in local packet and Chrome")
-def test_packet_in_browser(tmp_path, monkeypatch):
+@pytest.mark.parametrize("kick", ["04", "05", "09"])
+def test_packet_in_browser(tmp_path, monkeypatch, kick):
     """Dedicated temporary Chrome profile, static test bundle and export location."""
     ui = tmp_path/"ui"
     ui.mkdir()
@@ -112,7 +113,10 @@ def test_packet_in_browser(tmp_path, monkeypatch):
     script = (annotate.UI/"review.js").read_text()
     (ui/"review.js").write_text(script+"\n"+Path(__file__).with_name("ankle_browser.js").read_text())
     monkeypatch.setattr(annotate, "UI", ui)
-    with annotate.serve(annotate.PACKET, tmp_path, 0) as server:
+    packet, _ = annotate.PACKETS[kick]
+    if not packet.is_dir():
+        pytest.skip("Review packet unavailable")
+    with annotate.serve(packet, tmp_path, 0, kick=kick) as server:
         Thread(target=server.serve_forever, daemon=True).start()
         try:
             run = subprocess.run([os.environ["ANKLE_TEST_CHROME"], "--headless",
@@ -125,11 +129,23 @@ def test_packet_in_browser(tmp_path, monkeypatch):
         finally:
             server.shutdown()
     assert "REVIEW_PASS" in run.stdout, run.stdout[-1200:]
-    exported, = tmp_path.glob("ankles-Tester-*.csv")
-    with exported.open(newline="") as f, (annotate.PACKET/"ankles.csv").open(newline="") as template:
+    prefix = "ankles" if kick == "04" else f"ankles-{kick}"
+    exported, = tmp_path.glob(f"{prefix}-Tester-*.csv")
+    with exported.open(newline="") as f, (packet/"ankles.csv").open(newline="") as template:
         output, original = list(csv.reader(f)), list(csv.reader(template))
-    assert len(output) == 11 and output[0] == original[0]
+    assert len(output) == len(original) and output[0] == original[0]
     assert [r[:6] for r in output] == [r[:6] for r in original]
     assert all(len(r) == 18 and r[16].startswith("Tester ") and r[17] == "unknown" for r in output[1:])
     assert output[1][15] == 'right, "blurred"'
     assert output[2][11:14] == [""]*3 and "right unresolvable" in output[2][15]
+
+
+def test_kick_exports_are_separate(tmp_path):
+    rows, data = inputs()
+    data.update(reviewer="Kyle", exposure="none")
+    assert len({port for _, port in annotate.PACKETS.values()}) == 3
+    for kick in ("05", "09"):
+        output = annotate.export(tmp_path, rows, "packet", data, kick=kick)
+        assert output.name == f"ankles-{kick}-Kyle-2026-12-19.csv"
+        with output.open() as f:
+            assert next(csv.DictReader(f))["prior_exposure"] == "none"

@@ -105,3 +105,7 @@ Mark the athlete’s left supporting ankle, then right kicking ankle, just above
 ### Kick 04 Heavy comparison
 
 The [matched IMAGE benchmark](benchmarks/pose.md#heavy-image-comparison) checks ten selected Session 01 frames against the frozen Full pilot. Heavy improved swing localization but failed the control safeguards. Both models remain experimental.
+
+### Separate ankle review packets
+
+With the local paired packets available, run `.venv/bin/python -m benchmarks.annotate --kick 05` or `.venv/bin/python -m benchmarks.annotate --kick 09`. Ports 8766 and 8767 keep these reviews separate from the default Kick 04 session. Check the kick number, enter prior exposure for that kick alone and follow the athlete's anatomy in the clean slow motion. Each review has six stills. Save the CSV in the utility and retain the displayed path. Files stay under `outputs/pose/ankle-review/paired-01/<kick>/`.

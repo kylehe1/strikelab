@@ -35,10 +35,16 @@
     check(m.native(...m.display(xy)).x===xy.x && m.sx===scale*2,"round trip");
   }
   if (!sessionStorage.getItem("tested")) {
-    check($("exposure").disabled && $("exposure").value==="both","Kyle exposure");
+    const priorKick = packet.kick==="04";
+    check($("setup").textContent.includes("Kick "+packet.kick),"packet identity");
+    check($("exposure").disabled===priorKick,"Kyle exposure");
+    if(!priorKick) {
+      check($("exposure").value==="" && packet.key.startsWith(packet.kick+"-"),"fresh packet");
+      input("exposure","none","change");
+    }
     $("begin").click();
     await until(() => ready);
-    check(draft.reviewer==="Kyle" && draft.exposure==="both" && !$("setup").open,"default start");
+    check(draft.reviewer==="Kyle" && draft.exposure===(priorKick?"both":"none") && !$("setup").open,"default start");
     $("identity").click();
     start("Tester");
     await until(() => ready);
@@ -84,7 +90,7 @@
   check(draft.reviewer==="Tester" && draft.index===1 && draft.answers[0].right.x!=null,"reload");
   $("play").click(); await until(() => $("movie").naturalWidth===640);
   $("close").click();
-  for(let i=0;i<10;i++) {
+  for(let i=0;i<packet.frames.length;i++) {
     $("frames").children[i].click();
     await until(() => ready);
     if(i) {clickPhoto(.27,.45);clickPhoto(.7,.8);}
@@ -102,6 +108,6 @@
   }
   $("finish").click();
   await until(() => $("result").open);
-  check($("resultTitle").textContent==="CSV saved" && $("message").textContent.includes("ankles-Tester"),"CSV");
+  check($("resultTitle").textContent==="CSV saved" && $("message").textContent.includes("-Tester-"),"CSV");
   document.body.textContent="REVIEW_PASS";
 })().catch(error=>document.body.textContent="REVIEW_FAIL "+error.stack);
