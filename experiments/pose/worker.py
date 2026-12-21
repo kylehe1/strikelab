@@ -10,13 +10,15 @@ import mediapipe as mp
 import numpy as np
 
 
-def verified_model():
-    manifest = json.loads(Path(__file__).with_name("model.json").read_text())
+def verified_model(heavy=False):
+    name = "heavy.json" if heavy else "model.json"
+    manifest = json.loads(Path(__file__).with_name(name).read_text())
+    expected = (("8a9deee6a176119dbaf22006b4a1db71fd889d82", "pose_landmarker_heavy.task")
+                if heavy else ("e356612f3ba14ec42a14f14d0d7d0a14d450de59", "pose_landmarker_full.task"))
     revision = manifest["revision"]
     path = Path("outputs/pose/models") / revision / manifest["name"]
     data = path.read_bytes()
-    if (revision != "e356612f3ba14ec42a14f14d0d7d0a14d450de59"
-            or path.name != "pose_landmarker_full.task"
+    if ((revision, manifest["name"]) != expected
             or len(data) != manifest["bytes"]
             or hashlib.sha256(data).hexdigest() != manifest["sha256"]):
         raise ValueError("Unverified model")
@@ -31,9 +33,9 @@ def points(poses):
     return [[p.x, p.y, p.z, p.visibility, p.presence] for p in poses[0]]
 
 
-def main(mode):
+def main(mode, heavy=False):
     start = perf_counter()
-    model, manifest = verified_model()
+    model, manifest = verified_model(heavy)
     vision = mp.tasks.vision
     base = mp.tasks.BaseOptions
     settings = dict(num_poses=1, min_pose_detection_confidence=.5,
@@ -66,4 +68,4 @@ def main(mode):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2:] == ["--heavy"])

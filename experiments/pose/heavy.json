@@ -1,0 +1,9 @@
+{
+  "name": "pose_landmarker_heavy.task",
+  "url": "https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Heavy/resolve/8a9deee6a176119dbaf22006b4a1db71fd889d82/pose_landmarker_heavy.task",
+  "card": "https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Heavy/blob/8a9deee6a176119dbaf22006b4a1db71fd889d82/README.md",
+  "license": "Apache-2.0",
+  "bytes": 30664242,
+  "sha256": "64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b",
+  "revision": "8a9deee6a176119dbaf22006b4a1db71fd889d82"
+}

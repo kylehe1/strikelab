@@ -101,3 +101,7 @@ Keep the terminal open. If the browser does not open, visit `http://127.0.0.1:87
 Mark the athlete’s left supporting ankle, then right kicking ankle, just above the shoe collar. Use **Full frame** for context and **Feet** for placement. Choose each state and uncertainty radius in original pixels, or mark an unresolvable point and still choose its state. Choose frame quality and note side differences. **Incomplete** finds unfinished frames.
 
 **Finish / Save CSV** creates a new file under `outputs/pose/ankle-review/` and shows its exact path. Repeated exports get numeric suffixes. No spreadsheet editing or model run is needed. Stop the launcher with Ctrl+C.
+
+### Kick 04 Heavy comparison
+
+The [matched IMAGE benchmark](benchmarks/pose.md#heavy-image-comparison) checks ten selected Session 01 frames against the frozen Full pilot. Heavy improved swing localization but failed the control safeguards. Both models remain experimental.

@@ -41,3 +41,26 @@ Each mode has a config JSON with rational time base, source and model identity, 
 - Sheets show source, IMAGE and VIDEO. Cyan represents anatomical left, orange right, hollow circles indicate lower scores. The lossless APNG uses source PTS nearest a 20 Hz presentation clock, slowed to quarter speed over ±250 ms. Verify frame indices against `motion.json`. Diagnostics are never measurement inputs.
 
 On the inspected kick the presumed right kicking foot visibly trails the left plant foot before the legs cross. Both modes at times attach right landmarks to the supporting shoe despite high visibility. This is a qualitative visual finding. Confidence, nearby frame agreement and smooth trajectories cannot establish anatomical correctness. Independent point accuracy, visible-joint coverage and lag require blind labels. No model adoption or change to frame sampling follows from this gate.
+
+## Heavy IMAGE comparison
+
+Separate, opt-in Kick 04 test. Requires the original pilot, frozen ankle packet, selection, Kyle export and score-kyle-01 inputs under ignored outputs. The [Heavy manifest](../experiments/pose/heavy.json) pins the unmodified LiteRT Community BlazePose GHUM Heavy bundle and its Apache-2.0 model card. See the [Apache license](https://www.apache.org/licenses/LICENSE-2.0). Place only that verified file under `outputs/pose/models/<revision>/`. No automatic downloads. Use a fresh sibling directory for each separately authorized experiment.
+
+```sh
+d=outputs/pose/ankle-review/heavy-01
+.venv/bin/python -m benchmarks.heavy "$d"
+.venv/bin/python -m benchmarks.heavy_review "$d"
+```
+
+The first command verifies the pilot timeline and packet against original RGB through the final selected frame. It sends only the ten selected native frames to each of two new CPU workers, using the Full IMAGE settings. The second command verifies frozen hashes, checks 80 saved distances, scores the unmodified first pass and renders matched crops for display only. Output columns IMAGE and VIDEO refer to Full. HEAVY is IMAGE. Crosses indicate reference points and rings show estimates. Cyan is anatomical left and orange is right.
+
+Keep the reference fixed for exchanged errors. Positive gain means Full IMAGE error minus candidate error. One ball diameter is 104 native pixels. At a nearest-side distance difference of 6 px or less, identity is unresolved. Compare nearest distances to one quarter of reference separation and report one fifth as sensitivity. Both within range on the correct sides is same, both reversed is reversal, both beyond range is misplaced, and other resolved pairs are mixed. Inspect the person visually.
+
+All conditions are required for proposing independent validation on a separate sample.
+
+- Correct athlete and 20/20 valid in-frame ankles.
+- Six focus frames with right median at most half of Full IMAGE, at least four right gains strictly above 6 px, and no right regression over 6 px.
+- At least four focus pairs near the correct references, with no new robust wrong-side preference on a previously correct side.
+- No increase in focus left or either four-control median. No left or control-right regression over 6 px.
+
+The Heavy run failed the control requirements, including a 253.2 px right regression on frame 2566. No adoption or further recordings follow from this result.

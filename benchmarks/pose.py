@@ -56,9 +56,11 @@ def project(points, width, height):
     return xy, ((xy < 0) | (xy >= [width, height])).any(axis=-1)
 
 
-def worker(mode):
-    return subprocess.Popen([str(PYTHON), str(PILOT/"worker.py"), mode],
-                            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+def worker(mode, *, heavy=False):
+    cmd = [str(PYTHON), str(PILOT/"worker.py"), mode]
+    if heavy:
+        cmd.append("--heavy")
+    return subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
 
 def exchange(proc, index, ms, pixels):

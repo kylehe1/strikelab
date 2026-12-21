@@ -61,3 +61,7 @@ The [Session 01 pose pilot](benchmarks/pose.md) found continuous pose returns ne
 The [local reviewer](README.md#local-ankle-review) uses only unmarked stills and a slow animation for continuity. It preserves the template frame, PTS, time base and crop metadata. For either axis, a crop pixel center maps to `origin + (pixel + 0.5) / zoom - 0.5`. Uncertainty is a radius in original pixels. Unresolvable ankles keep their state with blank measurements and a side-specific note.
 
 The ten frames were selected after inspecting results. Record each reviewer’s prior exposure. These labels can clarify individual examples, but this sample cannot establish an overall error rate.
+
+### Heavy IMAGE follow-up
+
+On six deliberately selected challenging Kick 04 stills, the median right ankle error fell from 297.1 px with Full IMAGE to 10.6 px with Heavy. On control frame 2566 the Heavy estimate fell near the bent leg instead of the extended kicking ankle, with 292.4 px error despite returning an in-frame landmark. The control left median also increased by 1.3 px. The [comparison](benchmarks/pose.md#heavy-image-comparison) failed the predeclared criteria. These informed, single-reviewer examples cannot establish reliability across recordings or over time.
