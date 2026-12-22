@@ -7,6 +7,9 @@ dependencies = ["av==19.1.0", "numpy==2.5.5", "opencv-python-headless==5.1.0.95"
 [dependency-groups]
 dev = ["pytest==9.2.0"]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [build-system]
 requires = ["uv_build==0.13.17"]
 build-backend = "uv_build"
