@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>StrikeLab · Ball movement review</title>
+<style>
+*{box-sizing:border-box}body{background:#10171d;color:#eff5f7;font:15px/1.45 system-ui;margin:0;padding:12px 18px}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 6px}p{margin:6px 0;color:#bed0d9}
+header,nav,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}nav{margin:8px 0}
+button,select,textarea{background:#24303b;border:1px solid #485866;border-radius:7px;padding:7px 11px;color:inherit;font:inherit}
+button{cursor:pointer}button:hover{background:#394c5a}button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true],button[aria-current=true]{border-color:#9cf0bd;background:#2b4638}
+:focus-visible{outline:2px solid #b7efc7}.primary{background:#9cf0bd;color:#102119;font-weight:650}.primary:hover{background:#b6f5d0}
+.push{margin-left:auto}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:16px}
+.views{display:grid;grid-template-columns:1.6fr 1fr;gap:10px}canvas{display:block;width:100%;background:#000;border-radius:6px;cursor:crosshair}
+#zoom{touch-action:none}small{color:#bed0d9}input[type=range]{width:100%}
+#where{font:600 17px ui-monospace,monospace;color:#9cf0bd}
+section{border:1px solid #3b4a57;border-radius:9px;padding:10px 12px;margin-bottom:10px}
+section label{display:block;margin:3px 0}textarea{width:100%;height:54px}
+.mark{justify-content:space-between;margin:5px 0}.mark output{font-family:ui-monospace,monospace}
+#missing{color:#ffd08a;margin:6px 0;padding-left:18px}details{margin:8px 0;max-width:1000px}
+#clips button.done::after{content:" ✓";color:#9cf0bd}
+#problem{color:#ffb0a0}@media(max-width:1000px){main,.views{grid-template-columns:1fr}}
+</style>
+<header><h1>When does the ball first move?</h1><strong id="progress"></strong><span id="saved" role="status"></span>
+<span id="problem" role="alert"></span><button id="lock" class="primary push" disabled>Lock my answers</button></header>
+<details open><summary>How to review</summary>
+<p>Look for one intended shot from a resting ball. Drag the slider to get close, then step one frame at a time. Mark the last frame where the ball is clearly still, and the first frame where it has clearly moved. If a foot hides the ball in between, leave the gap and tick the box. If you cannot tell, leave the mark empty and say why in the notes.</p>
+<p>Click the large picture to aim the close-up. Arrow keys move one frame, and Shift with an arrow moves ten. Keep StrikeLab's replays, reports and frame picker closed until your answers are locked.</p></details>
+<nav id="clips" aria-label="Clips"></nav>
+<main><div>
+<div class="views"><canvas id="full" width="1920" height="1080"></canvas><canvas id="zoom" width="960" height="864"></canvas></div>
+<input id="slider" type="range" min="0" aria-label="Frame">
+<nav><button id="play">Play</button><button id="back10">← 10</button><button id="back">← Frame</button><button id="next">Frame →</button><button id="next10">10 →</button>
+<label>Close-up <select id="wide"><option value="160">6×</option><option value="320" selected>3×</option><option value="640">1.5×</option></select></label>
+<output id="where"></output></nav>
+</div><div>
+<section><h2>Before this review, had you seen StrikeLab's result for this clip?</h2>
+<label><input type="radio" name="exposure" value="none"> No</label>
+<label><input type="radio" name="exposure" value="replay"> Yes, a replay or overlay</label>
+<label><input type="radio" name="exposure" value="guess"> Yes, its guessed frame or the frame picker</label>
+<label><input type="radio" name="exposure" value="both"> Yes, both</label>
+<label><input type="radio" name="exposure" value="unsure"> Not sure</label></section>
+<section><h2>What happens in the clip?</h2>
+<label><input type="radio" name="kind" value="shot"> One intended shot</label>
+<label><input type="radio" name="kind" value="none"> No intended shot</label>
+<label><input type="radio" name="kind" value="other"> Several shots or another activity</label>
+<label><input type="radio" name="kind" value="unclear"> Unclear</label></section>
+<section><h2>Marks on the frame you are viewing</h2>
+<div class="row mark"><button id="setStill">Last still</button><output id="still"></output><span><button id="goStill">Go</button> <button id="clearStill">Clear</button></span></div>
+<div class="row mark"><button id="setMoved">First moved</button><output id="moved"></output><span><button id="goMoved">Go</button> <button id="clearMoved">Clear</button></span></div>
+<label><input id="hidden" type="checkbox"> Something hides the ball between these frames</label>
+<div class="row mark"><button id="setBall" aria-pressed="false">Outline ball</button><output id="ball"></output><span><button id="goBall">Go</button> <button id="clearBall">Clear</button></span></div>
+<small id="hint">Optional. On a still frame, press Outline ball, then drag in the close-up from the ball's center to its edge.</small></section>
+<section><label>Notes <textarea id="notes" maxlength="2000"></textarea></label>
+<ul id="missing"></ul><button id="nextClip">Next unfinished clip</button> <button id="correct" hidden>Save correction</button></section>
+</div></main>
+<script type="module" src="/review.js"></script></html>

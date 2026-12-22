@@ -89,6 +89,14 @@ Every run checks both model files against the size and SHA-256 in [models.json](
 
 For the original Session 01 files under `footage/session-01/originals/`, run `uv run --locked python -m benchmarks.verify` first. This checks hashes, dimensions, counts and timing. The [integrated benchmark](benchmarks/README.md#end-to-end-evaluation) scores saved results separately. All reference labels reside outside the analysis package.
 
+## Session 02 ball movement review
+
+A local page lets one reviewer mark when the ball first moves in the original Session 02 clips, without showing StrikeLab's results. Answers are saved as they change and then locked with a hash. See the [review steps and scoring plan](benchmarks/onset-review.md).
+
+```sh
+.venv/bin/python -m benchmarks.onset_review
+```
+
 ## Historical benchmark
 
 [Reproduce Session 01](benchmarks/README.md) with the verified originals.

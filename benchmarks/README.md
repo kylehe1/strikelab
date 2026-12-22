@@ -142,6 +142,8 @@ Freeze the detector and sizing rule before collecting a new session. Include ori
 
 Have two reviewers independently identify the intended ball, annotate several stationary frames per placement and mark the last visible stationary frame and earliest displacement before seeing predictions. Record disagreements and ambiguous intervals. Score frozen predictions by perspective, rate and visibility. Report abstentions, confirmed-only coverage, false triggers per negative clip, premature placement selections and timing errors. Keep any subsequent tuning separate from this first validation pass.
 
+Session 02 has one reviewer, not two. The [review and scoring plan](onset-review.md) was fixed before collecting that person's answers.
+
 ## Conservative preparation
 
 Run [the preparation CLI](../README.md#prepare-video-conservatively-milestone-15) with unedited iPhone originals. Use only material whose presentation timeline reflects capture time. Durations use rational PTS differences. The tool abstains below 50 average fps because Session 01's previous 30 fps exports were slowed. It cannot reliably infer capture timing from an arbitrary retimed high-rate export.

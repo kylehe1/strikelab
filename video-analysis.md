@@ -99,5 +99,5 @@ The replay command ran once on each of the 17 Session 02 recordings, with no tun
 
 - **The ball detector is the bottleneck.** It accepted only 2 of 12 shots without help. There were no input or runtime errors.
 - **No false triggers appeared, but five clips are too few to estimate a rate.** The detector also refuses most real shots, so its caution may explain part of this result. The four clips also differ from the shots in frame rate.
-- **Timing is not scored.** Session 02 has no independent movement labels yet. A replay means the detector accepted a frame, not that the frame is right.
+- **Timing is not scored.** Session 02 has no independent movement labels yet. A [single-reviewer process and scoring plan](benchmarks/onset-review.md) is ready. A replay means the detector accepted a frame, not that the frame is right.
 - **Uncertain shots can be recovered by hand.** The [review page](README.md#when-strikelab-is-unsure) covers the seven uncertain shots. The three shots with no movement found have no frame to review.
