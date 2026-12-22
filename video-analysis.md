@@ -86,3 +86,18 @@ Both RTMPose misses are one frame whose left and right labels are disputed. The 
 - **Occlusion is unsolved.** When the kicking foot passes behind the body, the ankle can land on the thigh or the supporting foot. The tracker withholds many of these frames, but not all.
 - **Shin length causes the longest gaps.** The [frozen v3 rules](src/strikelab/rules/track-v3.json) withhold a leg whose projected shin is far from the clip's median, which may happen through foreshortening alone. Tuning is deferred until there are new blind labels.
 - **Phases are approximate.** They come from ankle motion in the image, so ankle errors can move them. Landing stays unassigned when the replay window does not support it.
+
+### Session 02 first pass
+
+The replay command ran once on each of the 17 Session 02 recordings, with no tuning before or during the pass. These are night recordings at 1920 × 1080 and about 240 FPS.
+
+| Recordings | Replay made | Refused, uncertain | Refused, no movement found |
+| --- | ---: | ---: | ---: |
+| 12 intended shots | 2 | 7 | 3 |
+| 4 clips with no intended shot | 0 | 0 | 4 |
+| 1 juggling clip | 0 | 0 | 1 |
+
+- **The ball detector is the bottleneck.** It accepted only 2 of 12 shots without help. There were no input or runtime errors.
+- **No false triggers appeared, but five clips are too few to estimate a rate.** The detector also refuses most real shots, so its caution explains part of this result.
+- **Timing is not scored.** Session 02 has no independent movement labels yet. A replay means the detector accepted a frame, not that the frame is right.
+- **Uncertain shots can be recovered by hand.** The [review page](README.md#when-strikelab-is-unsure) covers the seven uncertain shots. The three shots with no movement found have no frame to review.
