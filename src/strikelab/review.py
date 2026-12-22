@@ -17,7 +17,7 @@ h1{font-size:26px;margin:8px 0}p{color:#beccb4;margin:8px 0}strong,output{color:
 figcaption{color:#beccb4;font-size:14px;margin-top:4px}
 nav{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:12px 0}
 button{font:600 15px ui-monospace,monospace;background:#26331f;border:1px solid #526944;color:#e4f4d7;padding:10px 15px;border-radius:6px;cursor:pointer}
-button:hover,button:focus-visible{border-color:#bbf778}button:disabled{opacity:.4;cursor:default}#confirm{background:#bbf778;color:#152208}
+button:hover,button:focus-visible{border-color:#bbf778}[hidden]{display:none!important}button:disabled{opacity:.4;cursor:default}#confirm,#make{background:#bbf778;color:#152208}
 input[type=range]{width:100%}output{font:600 20px ui-monospace,monospace}
 code{display:block;background:#1d2718;border:1px solid #526944;padding:12px;border-radius:6px;overflow-wrap:anywhere;color:#edf4df;user-select:all}
 #chosen{border-top:1px solid #435239;margin-top:16px;padding-top:8px}
@@ -35,8 +35,9 @@ code{display:block;background:#1d2718;border:1px solid #526944;padding:12px;bord
 <output id="where" aria-live="polite"></output></nav>
 <p>Use the left and right arrow keys to step. If the circle is on the wrong ball, or you cannot tell when it moves, close this page. Choosing a frame does not fix a wrong ball position.</p>
 <nav><button id="confirm">The ball first moves in this frame</button><span id="hint"></span></nav>
-<section id="chosen" hidden><p>You chose frame <strong id="number"></strong>. Run this command from the StrikeLab folder to make the replay:</p>
-<code id="command"></code><nav><button id="copy">Copy command</button><button id="clear">Clear choice</button></nav></section>
+<section id="chosen" hidden><p>You chose frame <strong id="number"></strong>. <span id="how">Run this command from the StrikeLab folder to make the replay:</span></p>
+<code id="command"></code><nav><button id="copy">Copy command</button><button id="make" hidden>Make the replay</button><button id="clear">Clear choice</button></nav>
+<p id="problem" role="alert"></p></section>
 <script>
 const data=DATA
 const $=id=>document.getElementById(id), full=$('full').getContext('2d'), zoom=$('zoom').getContext('2d')
@@ -90,6 +91,20 @@ $('clear').onclick=()=>choose(null)
 $('copy').onclick=async()=>{
  try{await navigator.clipboard.writeText($('command').textContent);$('copy').textContent='Copied'}
  catch{getSelection().selectAllChildren($('command'));$('copy').textContent='Press Cmd+C or Ctrl+C'}
+}
+// Opened from the local StrikeLab page, the choice continues the same kick without a command.
+if(location.pathname.startsWith('/runs/')){
+ $('command').hidden=$('copy').hidden=true;$('make').hidden=false;$('how').textContent='It becomes time zero in the replay.'
+ $('make').onclick=async()=>{
+  $('make').disabled=true;$('problem').textContent=''
+  try{
+   const reply=await fetch('../onset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({frame:chosen})})
+   const answer=await reply.json()
+   if(reply.ok||location.pathname.includes(answer.run))return location.replace('../')
+   $('problem').textContent=answer.error
+  }catch{$('problem').textContent='StrikeLab is not answering. Check that it is still running, then try again.'}
+  $('make').disabled=false
+ }
 }
 document.onkeydown=e=>{
  if(e.target===slider||!['ArrowLeft','ArrowRight'].includes(e.key))return

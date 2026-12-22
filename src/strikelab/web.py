@@ -1,0 +1,393 @@
+"""Local page for making a replay in the browser. One person, one kick at a time."""
+
+import argparse
+from contextlib import suppress
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+from threading import Lock, Thread
+import time
+from urllib.parse import parse_qs, urlsplit
+import webbrowser
+
+from . import frames
+from .track import SIDES
+
+FOLDER = Path("outputs/web")
+PORT = 8771
+UI = Path(__file__).with_name("web.html")
+ENGINE = [sys.executable, "-m", "strikelab.replay"]
+LIMIT = 4*2**30
+SPARE = 2**30  # Room for review frames and the replay.
+TYPES = {".html": "text/html; charset=utf-8", ".jpg": "image/jpeg", ".mp4": "video/mp4",
+         ".csv": "text/csv; charset=utf-8", ".json": "application/json"}
+HOME = '<p><a href="/" style="color:#bbf778">← Another kick</a></p>\n'
+
+
+class Refused(Exception):
+    def __init__(self, status, message, **extra):
+        super().__init__(message)
+        self.status, self.extra = status, extra
+
+
+def check(path):
+    """Refuse files the replay engine cannot draw, before the slow work starts."""
+    from av import FFmpegError
+
+    from .video import decode
+
+    try:
+        frames.rgb(next(decode(path)).image)
+    except (FFmpegError, IndexError, StopIteration):
+        raise Refused(400, "This file could not be read as a video. It may be damaged or "
+                           "incomplete.") from None
+    except ValueError as exc:
+        message = str(exc)
+        if "1920 x 1080" in message:
+            size = message.rsplit("got ", 1)[-1]
+            message = f"This video is {size}. StrikeLab needs 1920 x 1080."
+        elif message.startswith("Unsupported color"):
+            message = ("This video's color format or rotation is not supported. Use an original "
+                       "iPhone recording filmed in landscape and right side up.")
+        raise Refused(400, message) from None
+
+
+def explain(errors, name):
+    """Turn the engine's last words into a status and a message for the page."""
+    detail = errors.rpartition(f"No replay made for {name}. ")[2].strip()
+    if not detail or detail == errors.strip():
+        return "error", "StrikeLab stopped unexpectedly.", errors.strip()[-1500:]
+    if match := re.match(r"Ball onset is \w+: (.*)\. There is no frame to review", detail):
+        return ("declined", "StrikeLab could not find a ball that rested and then moved, so there "
+                            "is no frame to check.", match[1])
+    if detail.startswith("No person found"):
+        return "error", "StrikeLab could not see a person around the kick.", detail
+    return "error", "StrikeLab could not make this replay.", detail
+
+
+class Runs:
+    """Each run is a folder with the upload, its state and whatever the engine made."""
+
+    def __init__(self, folder):
+        self.folder, self.lock = folder.resolve(), Lock()
+        self.busy, self.process, self.closing = None, None, False
+
+    def read(self, run):
+        try:
+            job = json.loads((self.folder/run/"job.json").read_text())
+        except (OSError, ValueError):
+            raise Refused(404, "There is no such kick.") from None
+        if job["status"] == "working" and self.busy != run:
+            job.update(status="error", message="StrikeLab was closed before this kick finished. "
+                                               "Add the video again.")
+        return job
+
+    def write(self, job):
+        path = self.folder/job["id"]/"job.json"
+        draft = path.with_suffix(".tmp")
+        draft.write_text(json.dumps(job, indent=1)+"\n")
+        draft.replace(path)
+
+    def update(self, run, **changes):
+        with self.lock:
+            job = self.read(run)
+            job.update(changes)
+            self.write(job)
+
+    def list(self):
+        jobs = []
+        for path in self.folder.glob("*/job.json"):
+            with suppress(Refused):
+                jobs.append(self.read(path.parent.name))
+        return sorted(jobs, key=lambda job: job["id"], reverse=True)
+
+    def claim(self, run):
+        with self.lock:
+            if self.busy:
+                raise Refused(409, "StrikeLab is already working on a kick. Wait for it to finish.",
+                              run=self.busy)
+            self.busy = run
+
+    def release(self):
+        with self.lock:
+            self.busy = None
+
+    def add(self, name, foot, size, stream):
+        if foot not in SIDES:
+            raise Refused(400, "Choose the kicking foot.")
+        if Path(name).suffix.lower() != ".mov":
+            raise Refused(400, "Choose a MOV file.")
+        if not 0 < size <= LIMIT:
+            raise Refused(400, "This file is empty." if size <= 0 else "This file is over 4 GB.")
+        run = f"{datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(3)}"
+        self.claim(run)
+        folder = self.folder/run
+        try:
+            stem = re.sub(r"[^\w.-]+", "-", Path(name).stem).strip("-.")[:60] or "kick"
+            recording = folder/"original"/f"{stem}.MOV"
+            recording.parent.mkdir(parents=True)
+            if shutil.disk_usage(folder).free < size+SPARE:
+                raise Refused(507, "There is not enough free disk space for this video.")
+            with recording.open("xb") as file:
+                while size:
+                    data = stream.read(min(size, 2**20))
+                    if not data:
+                        raise Refused(400, "The upload stopped early. Try again.")
+                    file.write(data)
+                    size -= len(data)
+            check(recording)
+            self.write(dict(id=run, name=recording.name, foot=foot, status="working",
+                            stage="ball", started=time.time()))
+            self.start(run)
+        except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)  # Only the copy made here.
+            self.release()
+            raise
+        return run
+
+    def choose(self, run, frame):
+        self.claim(run)
+        try:
+            job = self.read(run)
+            if job["status"] != "review":
+                raise Refused(409, "This kick is not waiting for a frame.", run=run)
+            shown = json.loads((self.folder/run/"replay-review/review.json").read_text())
+            if type(frame) is not int or not shown["first"] < frame <= shown["last"]:
+                raise Refused(400, f"Choose a frame from {shown['first']+1} to {shown['last']}.")
+            self.update(run, status="working", stage="ball", frame=frame, started=time.time())
+            self.start(run)
+        except BaseException:
+            self.release()
+            raise
+
+    def start(self, run):
+        Thread(target=self.work, args=(run,), daemon=True).start()
+
+    def work(self, run):
+        folder = self.folder/run
+        try:
+            job = self.read(run)
+            command = [*ENGINE, str(folder/"original"/job["name"]), "--kicking-foot", job["foot"],
+                       "--out", str(folder/"replay")]
+            if "frame" in job:
+                command += ["--onset-frame", str(job["frame"])]
+            with (folder/"errors.log").open("w+") as errors:
+                with self.lock:
+                    if self.closing:
+                        return
+                    # Its own group, so stopping the page can stop the pose worker too.
+                    self.process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors,
+                                                    text=True, start_new_session=True)
+                with self.process as process:
+                    for line in process.stdout:
+                        if match := re.search(r"Estimating pose on (\d+) frames", line):
+                            self.update(run, stage="pose", frames=int(match[1]))
+                        elif line.startswith("Rendering"):
+                            self.update(run, stage="render")
+                errors.seek(0)
+                said = errors.read()
+            if self.closing:
+                return
+            if process.returncode == 0 and (folder/"replay/index.html").is_file():
+                result = dict(status="done")
+            elif "frame" not in job and (folder/"replay-review/review.json").is_file():
+                result = dict(status="review")
+            else:
+                status, message, detail = explain(said, Path(job["name"]).name)
+                result = dict(status=status, message=message, detail=detail)
+            self.update(run, **result)
+        except (OSError, ValueError) as exc:
+            with suppress(OSError, Refused):
+                self.update(run, status="error", message="StrikeLab could not run.", detail=str(exc))
+        finally:
+            self.release()
+
+    def close(self):
+        with self.lock:
+            self.closing, process = True, self.process
+        if process is None or process.poll() is not None:
+            return
+        # An interrupt lets the engine remove its unfinished files.
+        for kind, wait in ((signal.SIGINT, 10), (signal.SIGKILL, 5)):
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, kind)
+            with suppress(subprocess.TimeoutExpired):
+                process.wait(wait)
+                return
+
+
+def serve(folder=FOLDER, port=PORT):
+    runs = Runs(folder)
+
+    class Handler(BaseHTTPRequestHandler):
+        def begin(self, status, mime, length, **extra):
+            self.send_response(status)
+            for key, value in {
+                "Content-Type": mime, "Content-Length": str(length), "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff", "Referrer-Policy": "same-origin",
+                "Content-Security-Policy": "default-src 'self'; style-src 'unsafe-inline'; "
+                                           "script-src 'unsafe-inline'; frame-ancestors 'none'; "
+                                           "base-uri 'none'; form-action 'none'; object-src 'none'",
+                **extra}.items():
+                self.send_header(key, value)
+            self.end_headers()
+
+        def reply(self, status, data, mime="application/json"):
+            if mime == "application/json":
+                data = json.dumps(data).encode()
+            self.begin(status, mime, len(data))
+            self.wfile.write(data)
+
+        def move(self, place):
+            self.send_response(303)
+            self.send_header("Location", place)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def file(self, path):
+            """Send a file, or the one byte range a video player asks for."""
+            with path.open("rb") as file:
+                size = os.fstat(file.fileno()).st_size
+                first, last, status, extra = 0, size-1, 200, {"Accept-Ranges": "bytes"}
+                asked = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+                if asked and any(asked.groups()):
+                    a, b = asked.groups()
+                    first = int(a) if a else max(0, size-int(b))
+                    last = min(size-1, int(b)) if a and b else size-1
+                    if first > last:
+                        return self.begin(416, "text/plain", 0, **{"Content-Range": f"bytes */{size}"})
+                    status, extra["Content-Range"] = 206, f"bytes {first}-{last}/{size}"
+                self.begin(status, TYPES[path.suffix], last-first+1, **extra)
+                file.seek(first)
+                left = last-first+1
+                while left and (data := file.read(min(left, 2**18))):
+                    self.wfile.write(data)
+                    left -= len(data)
+
+        def log_message(self, *args):
+            pass
+
+        def allowed(self):
+            return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+
+        def handle_one_request(self):
+            with suppress(BrokenPipeError, ConnectionResetError):  # The page moved on.
+                super().handle_one_request()
+
+        def do_GET(self):
+            if not self.allowed():
+                return self.send_error(403)
+            try:
+                self.get(urlsplit(self.path).path)
+            except Refused as exc:
+                self.send_error(exc.status, str(exc))
+            except FileNotFoundError:
+                self.send_error(404)
+
+        def get(self, path):
+            if path == "/":
+                return self.reply(200, UI.read_bytes(), TYPES[".html"])
+            if path == "/runs":
+                return self.reply(200, dict(busy=runs.busy, runs=runs.list()))
+            match = re.fullmatch(r"/runs/(\d{8}-\d{6}-[0-9a-f]{6})(/.*)", path)
+            if not match:
+                return self.send_error(404)
+            run, rest = match.groups()
+            job = runs.read(run)
+            if rest == "/":
+                return self.reply(200, UI.read_bytes(), TYPES[".html"])
+            if rest == "/state":
+                return self.reply(200, dict(job, seconds=time.time()-job["started"]))
+            match = re.fullmatch(r"/(review|replay)/(|replay\.mp4|frames\.csv|run\.json|\d{1,7}\.jpg)",
+                                 rest)
+            if not match:
+                return self.send_error(404)
+            kind, name = match.groups()
+            if job["status"] != dict(review="review", replay="done")[kind]:
+                return self.move("../") if not name else self.send_error(404)
+            folder = runs.folder/run/("replay" if kind == "replay" else "replay-review")
+            if name:
+                return self.file(folder/name)
+            page = (folder/"index.html").read_text().replace("<h1>", HOME+"<h1>", 1)
+            self.reply(200, page.encode(), TYPES[".html"])
+
+        def do_POST(self):
+            size = self.headers.get("Content-Length", "")
+            left = int(size) if size.isdecimal() else 0
+            body = self.rfile
+
+            class Body:
+                def read(self, n):
+                    nonlocal left
+                    data = body.read(min(n, left))
+                    left -= len(data)
+                    return data
+
+            try:
+                if (not self.allowed()
+                        or self.headers.get("Origin") != "http://"+self.headers["Host"]):
+                    return self.send_error(403)
+                url = urlsplit(self.path)
+                if url.path == "/runs":
+                    asked = parse_qs(url.query)
+                    run = runs.add(asked.get("name", [""])[0], asked.get("foot", [""])[0], left, Body())
+                    return self.reply(201, dict(run=run))
+                match = re.fullmatch(r"/runs/(\d{8}-\d{6}-[0-9a-f]{6})/onset", url.path)
+                if not match:
+                    return self.send_error(404)
+                if left > 1000:
+                    raise Refused(400, "The page sent too much data.")
+                try:
+                    frame = json.loads(Body().read(left))["frame"]
+                except (ValueError, KeyError, TypeError):
+                    raise Refused(400, "The page sent no frame.") from None
+                runs.choose(match[1], frame)
+                self.reply(200, dict(run=match[1]))
+            except Refused as exc:
+                # Browsers only show a refusal once the whole upload was taken.
+                while left and Body().read(2**20):
+                    pass
+                self.reply(exc.status, dict(error=str(exc), **exc.extra))
+            except OSError as exc:
+                if isinstance(exc, ConnectionError):
+                    raise
+                self.reply(500, dict(error="Cannot save the video. Check disk space and permissions."))
+
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server.runs = runs
+    return server
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="strikelab.web", description=__doc__)
+    parser.add_argument("--port", type=int, default=PORT)
+    args = parser.parse_args(argv)
+    try:
+        server = serve(port=args.port)
+    except OSError as exc:
+        parser.exit(1, f"Cannot open port {args.port}: {exc.strerror}. StrikeLab may already be "
+                       f"running at http://127.0.0.1:{args.port}/\n")
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    with server:
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"StrikeLab · {url} · Ctrl+C to stop", flush=True)
+        try:
+            webbrowser.open(url)
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("Stopping", flush=True)
+        finally:
+            server.runs.close()
+
+
+if __name__ == "__main__":
+    main()

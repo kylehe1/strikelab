@@ -29,7 +29,25 @@ Replace the example path with any local MOV or folder containing MOVs. Folder sc
 
 Camera pans, occlusion, featureless balls, busy backgrounds and several plausible placements can cause misses or wrong selections. Leave several seconds before and after the intended kick. The ball analysis does not estimate physical contact, speed or pose.
 
-## Make a replay
+## Make a replay in the browser
+
+After the [one-time setup](#one-time-setup), start the page from the StrikeLab folder. It opens at `http://127.0.0.1:8771/`.
+
+```sh
+.venv/bin/python -m strikelab.web
+```
+
+1. Choose a kick video and the kicking foot, then select **Make the replay**. Use an original 1920 × 1080 MOV filmed in landscape, with one kick.
+2. Watch the progress. A 240 FPS kick took about two and a half minutes on an M2 MacBook. You can reload or close the page while it works, but keep the command running.
+3. If StrikeLab is unsure when the ball moved, it shows the original frames. Confirm the first one where the ball has visibly moved, then select **Make the replay**. The same kick continues with your frame as time zero.
+4. Play the slow-motion replay, step through it, or jump to the first ball movement.
+
+- **Stop it** with Ctrl+C in the terminal. A kick that is still being processed is lost and must be added again. Finished kicks and kicks waiting for a frame stay listed under **Earlier kicks**.
+- **Everything stays on this computer.** The page accepts connections from this computer only. Each kick has its own folder under `outputs/web/`, holding a copy of your video, the replay and any review frames. Your original file is not touched. Delete a kick's folder to remove it.
+- **One kick at a time.** If StrikeLab finds no ball movement at all, there is no frame to choose, and the page says so. Choosing a frame cannot fix a circle on the wrong ball.
+- Use `--port` if another program is using 8771.
+
+## Make a replay from the terminal
 
 One command turns an untrimmed kick recording into an 8× slow-motion **Original | Overlay** replay with both legs, a kicking-foot trail, the ball, approximate phases and the first visible ball movement. This is a prototype. Its tracking has not been validated.
 

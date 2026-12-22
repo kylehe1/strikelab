@@ -72,7 +72,7 @@ The [separate review packets](README.md#separate-ankle-review-packets) isolate b
 
 ### RTMPose replay prototype
 
-The [replay command](README.md#make-a-replay) uses RTMPose-m with Halpe26 keypoints and a YOLOX-m person detector. MediaPipe Heavy VIDEO remains for comparison only. On the 13 Session 01 kicks, with the same tracking rules, the two models compared as follows.
+The [replay command](README.md#make-a-replay-from-the-terminal) uses RTMPose-m with Halpe26 keypoints and a YOLOX-m person detector. MediaPipe Heavy VIDEO remains for comparison only. On the 13 Session 01 kicks, with the same tracking rules, the two models compared as follows.
 
 | Session 01 development data | Heavy VIDEO | RTMPose |
 | --- | ---: | ---: |
@@ -100,4 +100,4 @@ The replay command ran once on each of the 17 Session 02 recordings, with no tun
 - **The ball detector is the bottleneck.** It accepted only 2 of 12 shots without help. There were no input or runtime errors.
 - **No false triggers appeared, but five clips are too few to estimate a rate.** The detector also refuses most real shots, so its caution may explain part of this result. The four clips also differ from the shots in frame rate.
 - **Timing is not scored.** Session 02 has no independent movement labels yet. A [single-reviewer process and scoring plan](benchmarks/onset-review.md) is ready. A replay means the detector accepted a frame, not that the frame is right.
-- **Uncertain shots can be recovered by hand.** The [review page](README.md#when-strikelab-is-unsure) covers the seven uncertain shots. The three shots with no movement found have no frame to review.
+- **Uncertain shots can be recovered by hand.** The [review page](README.md#when-strikelab-is-unsure) covers the seven uncertain shots. The three shots with no movement found have no frame to review. The [local browser page](README.md#make-a-replay-in-the-browser) runs the same command, so its limits are the same.

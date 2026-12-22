@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>StrikeLab</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{background:#11160f;color:#edf4df;font:16px/1.5 system-ui;margin:5vh auto;padding:0 20px;max-width:680px}
+h1{font-size:28px;line-height:1.25;margin:0 0 8px}h2{font-size:18px;margin:48px 0 8px}
+p{color:#beccb4;margin:8px 0}a{color:#bbf778}
+form{margin-top:28px}label,legend{font-weight:600}legend{padding:0}fieldset{border:0;padding:0;margin:26px 0}
+.feet{display:flex;gap:10px;margin-top:8px}
+.feet label{flex:1;border:1px solid #526944;border-radius:6px;padding:12px 14px;cursor:pointer;font-weight:400}
+.feet label:has(:checked){border-color:#bbf778;background:#26331f}
+.feet label:has(:focus-visible),button:focus-visible,input[type=file]:focus-visible{outline:2px solid #bbf778;outline-offset:2px}
+input{accent-color:#bbf778}
+input[type=file]{display:block;width:100%;margin-top:8px;padding:14px;border:1px solid #526944;border-radius:6px;color:#beccb4;font:inherit}
+input::file-selector-button,button{font:600 15px system-ui;background:#26331f;border:1px solid #526944;color:#e4f4d7;padding:10px 15px;border-radius:6px;cursor:pointer;margin-right:12px}
+button.go{background:#bbf778;border-color:#bbf778;color:#152208;padding:13px 22px}button:disabled{opacity:.5;cursor:default}
+.problem{color:#ffb070}progress{width:100%;accent-color:#bbf778}
+ol{list-style:none;padding:0;margin:26px 0}ol li{padding:10px 0;color:#8b9a80}
+ol li::before{content:"○";display:inline-block;width:28px}
+li.now{color:#edf4df;font-weight:600}li.now::before{content:"●";color:#bbf778;animation:beat 1.6s infinite}
+li.past{color:#beccb4}li.past::before{content:"✓";color:#bbf778}
+@keyframes beat{50%{opacity:.3}}@media(prefers-reduced-motion:reduce){li.now::before{animation:none}}
+#earlier{list-style:none;padding:0;margin:0}#earlier li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid #2c3825}
+#earlier span{color:#beccb4;text-align:right}
+</style>
+<main id="home" hidden>
+<h1>Make a slow-motion replay of your kick</h1>
+<p>StrikeLab shows your original video beside a version with your legs, kicking foot and ball marked. This is a prototype, and its tracking has not been validated.</p>
+<p id="working" hidden>StrikeLab is working on a kick. <a>See its progress</a></p>
+<form id="form">
+<label for="file">Kick video</label>
+<input id="file" type="file" accept=".mov,video/quicktime" required aria-describedby="needs">
+<p id="needs">Use an original MOV, 1920 × 1080, filmed in landscape. Keep one kick per video, with the camera still and the ball visible for a few seconds before the kick.</p>
+<fieldset><legend>Kicking foot</legend><div class="feet">
+<label><input type="radio" name="foot" value="left" required> Left</label>
+<label><input type="radio" name="foot" value="right"> Right</label></div></fieldset>
+<button class="go" id="go">Make the replay</button>
+<p id="copying" hidden>Copying the video <progress max="1" value="0"></progress></p>
+<p id="problem" class="problem" role="alert"></p>
+</form>
+<section id="past" hidden><h2>Earlier kicks</h2><ul id="earlier"></ul></section>
+</main>
+<main id="run" hidden>
+<p><a href="/">← Another kick</a></p>
+<h1 id="title"></h1>
+<div id="progress"><p id="intro">This usually takes 2 to 3 minutes. You can reload or close this page, but keep StrikeLab running.</p>
+<ol><li id="ball">Finding the ball and when it moves</li><li id="pose">Tracking your legs</li><li id="render">Drawing the replay</li></ol>
+<p id="clock"></p></div>
+<div id="stopped" hidden role="alert"><p id="message"></p><p id="detail"></p><p><a href="/">Try another video</a></p></div>
+</main>
+<script>
+const $=id=>document.getElementById(id), run=location.pathname.match(/^\/runs\/([^/]+)\//)?.[1]
+const NAMES={working:'Working',review:'Choose the frame',done:'Watch the replay',declined:'No kick found',error:'Not made'}
+async function home(){
+ $('home').hidden=false
+ const {busy,runs}=await (await fetch('/runs')).json()
+ $('working').hidden=!busy
+ if(busy)$('working').querySelector('a').href='/runs/'+busy+'/'
+ $('past').hidden=!runs.length
+ $('earlier').replaceChildren(...runs.map(job=>{
+  const row=document.createElement('li'), link=document.createElement('a'), note=document.createElement('span')
+  link.href='/runs/'+job.id+'/';link.textContent=job.name;note.textContent=NAMES[job.status]
+  row.append(link,note);return row
+ }))
+}
+$('form').onsubmit=e=>{
+ e.preventDefault()
+ const file=$('file').files[0], foot=new FormData($('form')).get('foot'), send=new XMLHttpRequest(), bar=$('copying').querySelector('progress')
+ const stop=text=>{$('problem').textContent=text;$('go').disabled=false;$('copying').hidden=true}
+ $('problem').textContent=''
+ if(!/\.mov$/i.test(file.name))return stop('Choose a MOV file.')
+ if(file.size>4*2**30)return stop('This file is over 4 GB.')
+ $('go').disabled=true;$('copying').hidden=false;bar.value=0
+ send.upload.onprogress=p=>bar.value=p.loaded/p.total
+ send.onload=()=>{
+  let answer={}
+  try{answer=JSON.parse(send.responseText)}catch{}
+  if(send.status===201)location='/runs/'+answer.run+'/'
+  else{stop(answer.error??'StrikeLab could not take this video.');home()}
+ }
+ send.onerror=()=>stop('StrikeLab is not answering. Check that it is still running, then try again.')
+ send.open('POST','/runs?'+new URLSearchParams({name:file.name,foot}))
+ send.send(file)
+}
+async function follow(){
+ let job
+ try{job=await (await fetch('state')).json()}
+ catch{$('clock').textContent='StrikeLab is not answering. Check that it is still running.';return setTimeout(follow,2000)}
+ if(job.status==='done')return location.replace('replay/')
+ if(job.status==='review')return location.replace('review/')
+ $('run').hidden=false
+ $('title').textContent=(job.status==='working'?'Working on ':'No replay for ')+job.name
+ document.title='StrikeLab · '+job.name
+ const working=job.status==='working', stages=['ball','pose','render'], now=stages.indexOf(job.stage)
+ $('progress').hidden=!working;$('stopped').hidden=working
+ if(!working){$('message').textContent=job.message;$('detail').textContent=job.detail?'Details: '+job.detail:'';return}
+ stages.forEach((s,i)=>$(s).className=i<now?'past':i===now?'now':'')
+ $('ball').textContent=job.frame===undefined?'Finding the ball and when it moves':'Checking the ball again with your frame, '+job.frame
+ $('pose').textContent='Tracking your legs'+(job.frames?' in '+job.frames+' frames':'')
+ const s=Math.max(0,Math.floor(job.seconds))
+ $('clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')+' so far'
+ setTimeout(follow,1000)
+}
+run?follow():home()
+// A page restored by the Back button may be out of date.
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+</script></html>
