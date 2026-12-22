@@ -89,7 +89,7 @@ Both RTMPose misses are one frame whose left and right labels are disputed. The 
 
 ### Session 02 first pass
 
-The replay command ran once on each of the 17 Session 02 recordings, with no tuning before or during the pass. These are night recordings at 1920 × 1080 and about 240 FPS.
+The replay command ran once on each of the 17 Session 02 recordings, with no tuning before or during the pass. All are 1920 × 1080. The shots and juggling run at about 240 FPS, and the four clips with no intended shot at about 120 FPS.
 
 | Recordings | Replay made | Refused, uncertain | Refused, no movement found |
 | --- | ---: | ---: | ---: |
@@ -98,6 +98,6 @@ The replay command ran once on each of the 17 Session 02 recordings, with no tun
 | 1 juggling clip | 0 | 0 | 1 |
 
 - **The ball detector is the bottleneck.** It accepted only 2 of 12 shots without help. There were no input or runtime errors.
-- **No false triggers appeared, but five clips are too few to estimate a rate.** The detector also refuses most real shots, so its caution explains part of this result.
+- **No false triggers appeared, but five clips are too few to estimate a rate.** The detector also refuses most real shots, so its caution may explain part of this result. The four clips also differ from the shots in frame rate.
 - **Timing is not scored.** Session 02 has no independent movement labels yet. A replay means the detector accepted a frame, not that the frame is right.
 - **Uncertain shots can be recovered by hand.** The [review page](README.md#when-strikelab-is-unsure) covers the seven uncertain shots. The three shots with no movement found have no frame to review.
