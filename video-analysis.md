@@ -69,3 +69,20 @@ On six deliberately selected challenging Kick 04 stills, the median right ankle 
 ### Independent Session 01 packet handling
 
 The [separate review packets](README.md#separate-ankle-review-packets) isolate browser drafts and CSV exports by kick. Record exposure independently for each packet. Keep original timestamps and all selected frames, including obscured ankles. Freeze human responses before inspecting pose output.
+
+### RTMPose replay prototype
+
+The [replay command](README.md#make-a-replay) uses RTMPose-m with Halpe26 keypoints and a YOLOX-m person detector. MediaPipe Heavy VIDEO remains for comparison only. On the 13 Session 01 kicks, with the same tracking rules, the two models compared as follows.
+
+| Session 01 development data | Heavy VIDEO | RTMPose |
+| --- | ---: | ---: |
+| 44 ankle labels, wrong / correct / withheld | 3 / 35 / 6 | 2 / 41 / 1 |
+| Kicking ankle shown, swing to landing | 963 of 1190 | 1026 of 1190 |
+| Left/right exchange episodes | 17 | 5 |
+
+Both RTMPose misses are one frame whose left and right labels are disputed. The clearest gain is in rear views, where Heavy loses the kicking foot soon after the strike.
+
+- **The evidence is limited.** The labels cover 22 frames from three kicks and were known when the rules were written. They support a prototype choice, not a general accuracy claim. Shown means not withheld. It does not mean correct.
+- **Occlusion is unsolved.** When the kicking foot passes behind the body, the ankle can land on the thigh or the supporting foot. The tracker withholds many of these frames, but not all.
+- **Shin length causes the longest gaps.** The [frozen v3 rules](src/strikelab/rules/track-v3.json) withhold a leg whose projected shin is far from the clip's median, which may happen through foreshortening alone. Tuning is deferred until there are new blind labels.
+- **Phases are approximate.** They come from ankle motion in the image, so ankle errors can move them. Landing stays unassigned when the replay window does not support it.

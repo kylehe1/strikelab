@@ -27,7 +27,43 @@ Replace the example path with any local MOV or folder containing MOVs. Folder sc
 - `confirmed` means the appearance and translation checks passed without ambiguity flags. `uncertain` retains a prediction for review. `miss` means no supported event. `error` indicates an input or processing problem. Check `warnings` and `reason`. Input errors produce a nonzero exit after processing the remaining files.
 - The first pass samples at 5 Hz in a temporary directory and the second examines the selected region at every source frame. The decoder runs separately from OpenCV to avoid macOS FFmpeg library conflicts. Allow roughly 10 MiB of temporary disk per second of 1080p footage. The analysis assumes stable dimensions divisible by four and enough margin around the ball.
 
-Camera pans, occlusion, featureless balls, busy backgrounds and several plausible placements can cause misses or wrong selections. Leave several seconds before and after the intended kick. The pipeline does not estimate physical contact, speed or pose.
+Camera pans, occlusion, featureless balls, busy backgrounds and several plausible placements can cause misses or wrong selections. Leave several seconds before and after the intended kick. The ball analysis does not estimate physical contact, speed or pose.
+
+## Make a replay
+
+One command turns an untrimmed kick recording into an 8× slow-motion **Original | Overlay** replay with both legs, a kicking-foot trail, the ball, approximate phases and the first visible ball movement. This is a prototype. Its tracking has not been validated.
+
+```sh
+.venv/bin/python -m strikelab.replay footage/session-01/originals/IMG_2800.MOV --kicking-foot right --out outputs/replay/04
+```
+
+Open `index.html` in the new folder. It sits beside `replay.mp4`, `frames.csv` (raw and tracked ankles per source frame), `pose.jsonl` (unchanged model output) and `run.json` (hashes, onset, window, timings and versions).
+
+- `--kicking-foot` is `right` by default. Footedness is not detected.
+- `--out` must be a new folder. It appears only when the replay is complete.
+- The replay covers 1 second before to 0.75 seconds after the ball starts moving. A 240 FPS kick took about two and a half minutes on an M2 MacBook, mostly for pose.
+- If the ball's first movement is uncertain or missing, the command prints the reason and stops. It never guesses.
+- Use upright 1920 × 1080 recordings in standard BT.709 or iPhone HLG color. Other formats are refused.
+- Grey dashed legs are withheld estimates. A leg that is shown can still be wrong, especially when the kicking foot passes behind the body.
+
+### One-time setup
+
+RTMPose has its own environment, separate from the main one. Nothing is downloaded when a replay runs.
+
+```sh
+uv sync --locked --project experiments/rtm
+d=outputs/demo-03/models
+u=https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk
+mkdir -p "$d"
+curl -fL -o "$d/pose.zip" "$u/rtmpose-m_simcc-body7_pt-body7-halpe26_700e-256x192-4d3e73dd_20230605.zip"
+curl -fL -o "$d/det.zip" "$u/yolox_m_8xb8-300e_humanart-c2c7a14a.zip"
+unzip -p "$d/pose.zip" '*/end2end.onnx' > "$d/pose.onnx"
+unzip -p "$d/det.zip" '*/end2end.onnx' > "$d/det.onnx"
+```
+
+Every run checks both model files against the size and SHA-256 in [models.json](experiments/rtm/models.json) and stops on a mismatch.
+
+**License.** OpenMMLab releases the RTMPose and YOLOX code and weights used here under Apache-2.0. The training datasets have their own terms. Recheck both before any commercial use or redistribution of the weights.
 
 ## Session 01 regression checks
 
