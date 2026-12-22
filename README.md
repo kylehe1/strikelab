@@ -42,9 +42,29 @@ Open `index.html` in the new folder. It sits beside `replay.mp4`, `frames.csv` (
 - `--kicking-foot` is `right` by default. Footedness is not detected.
 - `--out` must be a new folder. It appears only when the replay is complete.
 - The replay covers 1 second before to 0.75 seconds after the ball starts moving. A 240 FPS kick took about two and a half minutes on an M2 MacBook, mostly for pose.
-- If the ball's first movement is uncertain or missing, the command prints the reason and stops. It never guesses.
+- If the ball's first movement is uncertain, the command stops and saves a page where you can [choose the frame yourself](#when-strikelab-is-unsure). If it finds no movement at all, it prints the reason and stops.
 - Use upright 1920 × 1080 recordings in standard BT.709 or iPhone HLG color. Other formats are refused.
 - Grey dashed legs are withheld estimates. A leg that is shown can still be wrong, especially when the kicking foot passes behind the body.
+
+### When StrikeLab is unsure
+
+An uncertain ball start takes two commands. The first one stops before pose and saves a review page beside the requested folder.
+
+```sh
+.venv/bin/python -m strikelab.replay footage/session-01/originals/IMG_2805.MOV --kicking-foot right --out outputs/assisted/kick-09
+```
+
+Open `outputs/assisted/kick-09-review/index.html`. Step through the original frames, starting just before StrikeLab's guess, and confirm the first one where the ball has visibly moved. The page then shows the second command with your frame number.
+
+```sh
+.venv/bin/python -m strikelab.replay footage/session-01/originals/IMG_2805.MOV --kicking-foot right --out outputs/assisted/kick-09 --onset-frame 1502
+```
+
+- The page covers 0.25 seconds on each side of the guess. Nothing is chosen until you confirm it.
+- Your frame becomes time zero. The replay page, the video and `run.json` mark it as chosen by hand and keep the detector's own proposal and warning.
+- Check that the green circle is on the right ball. Choosing a frame cannot fix a wrong ball position, so close the page if the ball is wrong or the movement is unclear.
+- `--onset-frame` works only for an uncertain start. It cannot override a confirmed one or fill in a missing one.
+- The review folder holds full-size frames from your video, about 120 MB for a 240 FPS clip. You can delete it afterwards.
 
 ### One-time setup
 

@@ -4,6 +4,7 @@ from fractions import Fraction
 from hashlib import sha256
 from importlib.util import module_from_spec, spec_from_file_location
 import json
+import shlex
 import sys
 
 import av
@@ -111,23 +112,100 @@ def test_replay_end_to_end(recording, tmp_path, foot):
     assert stamps == [(p-pts[5])*base*8 for p in pts[5:41]]
     run = json.loads((out/"run.json").read_text())
     assert run["source_sha256"] == sha256(path.read_bytes()).hexdigest()
+    assert run["onset"]["source"] == "automatic"
     assert run["kicking_foot"] == foot and run["window"]["frames"] == 36
     assert "<kick>" not in (out/"index.html").read_text()
     assert len((out/"pose.jsonl").read_text().splitlines()) == 36
     assert [p.name for p in (tmp_path/"new").iterdir()] == ["replay"]
 
 
-@pytest.mark.parametrize("status", ["uncertain", "miss"])
-def test_uncertain_onset_stops_before_pose(recording, tmp_path, monkeypatch, capsys, status):
+def unsure(result):
+    result.update(status="uncertain", warnings=["No consistent <patch> translation"])
+
+
+def test_uncertain_onset_makes_a_review_page_before_pose(recording, tmp_path, monkeypatch,
+                                                         capsys):
     path, result = recording
-    result.update(status=status, reason="No departure", warnings=[])
-    if status == "uncertain":
-        result["warnings"] = ["Low localization score"]
+    unsure(result)
     monkeypatch.setattr(replay, "estimate", lambda *args: pytest.fail("Pose ran"))
-    assert replay.main([str(path), "--out", str(tmp_path/"out")]) == 1
+    out = tmp_path/"my replay"
+    assert replay.main([str(path), "--kicking-foot", "left", "--out", str(out)]) == 1
+    page = tmp_path/"my replay-review/index.html"
     message = capsys.readouterr().err
-    assert status in message and (result["warnings"] or [result["reason"]])[0] in message
+    assert "No consistent <patch> translation" in message and str(page) in message
+    assert not out.exists()
+    # 0.25 s each side of frame 25 at 20 fps.
+    images = sorted(int(p.stem) for p in page.parent.glob("*.jpg"))
+    assert images == list(range(20, 31))
+    record = json.loads((page.parent/"review.json").read_text())
+    assert (record["first"], record["last"], record["onset"]["frame"]) == (20, 30, 25)
+    words = shlex.split(record["command"])
+    assert words[words.index("--out")+1] == str(out) and words[4] == "--kicking-foot"
+    text = page.read_text()
+    assert "<patch>" not in text and "<kick>" not in text
+    # The same refusal reuses the page. Anything else in the way is left alone.
+    assert replay.main([str(path), "--kicking-foot", "left", "--out", str(out)]) == 1
+    assert str(page) in capsys.readouterr().err
+    assert replay.main([str(path), "--kicking-foot", "right", "--out", str(out)]) == 1
+    assert "already exists" in capsys.readouterr().err
+    assert json.loads((page.parent/"review.json").read_text()) == record
+
+
+def test_manual_onset_moves_zero(recording, tmp_path):
+    path, result = recording
+    unsure(result)
+    out = tmp_path/"out"
+    assert replay.main([str(path), "--out", str(out), "--onset-frame", "23"]) == 0
+    run = json.loads((out/"run.json").read_text())
+    pts = result["video"]["pts"]
+    assert (run["onset"]["source"], run["onset"]["frame"], run["onset"]["pts"]) == (
+        "manual", 23, pts[23])
+    assert run["onset"]["automatic"]["frame"] == 25
+    assert run["onset"]["automatic"]["warnings"] == result["warnings"]
+    with (out/"frames.csv").open() as file:
+        zero, = [r for r in csv.DictReader(file) if float(r["relative_ms"]) == 0]
+    assert int(zero["frame"]) == 23
+    page = (out/"index.html").read_text()
+    assert "chosen by hand at frame 23" in page and "<patch>" not in page
+
+
+@pytest.mark.parametrize("frame", [-1, 0, 20, 31, 999])
+def test_manual_onset_outside_the_review_range(recording, tmp_path, capsys, frame):
+    path, result = recording
+    unsure(result)
+    assert replay.main([str(path), "--out", str(tmp_path/"out"), "--onset-frame", str(frame)]) == 1
+    assert "from 21 to 30" in capsys.readouterr().err
     assert not (tmp_path/"out").exists()
+
+
+@pytest.mark.parametrize(("onset", "expected"), [(2, (0, 7)), (43, (38, 44))])
+def test_review_range_stops_at_the_clip_edges(recording, onset, expected):
+    _, result = recording
+    unsure(result)
+    result["onset"] = dict(frame=onset, pts=result["video"]["pts"][onset])
+    shown = []
+    with pytest.raises(ValueError, match="Choose the frame"):
+        replay.choose_onset(result, None, lambda *span: shown.append(span) or "page")
+    assert shown == [expected]
+    chosen = replay.choose_onset(result, expected[1], None)
+    assert chosen["frame"] == expected[1]
+
+
+@pytest.mark.parametrize("manual", [[], ["--onset-frame", "25"]])
+def test_no_candidate_has_nothing_to_review(recording, tmp_path, capsys, manual):
+    path, result = recording
+    result.update(status="miss", reason="No departure")
+    del result["onset"]
+    assert replay.main([str(path), "--out", str(tmp_path/"out"), *manual]) == 1
+    message = capsys.readouterr().err
+    assert "No departure" in message and "no frame to review" in message
+    assert not list(tmp_path.glob("out*"))
+
+
+def test_manual_onset_cannot_override_a_confirmed_one(recording, tmp_path, capsys):
+    path, _ = recording
+    assert replay.main([str(path), "--out", str(tmp_path/"out"), "--onset-frame", "24"]) == 1
+    assert "found automatically at frame 25" in capsys.readouterr().err
 
 
 def test_worker_error_leaves_no_folder(recording, tmp_path, capsys):

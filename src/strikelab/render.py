@@ -71,7 +71,8 @@ def skeleton(image, pose, reasons):
             cv2.line(image, point(pose[0, joint]), point(pose[1, joint]), WHITE, 2, cv2.LINE_AA)
 
 
-def draw(name, ids, t, x, exchanged, reasons, phase, ball, kicking, images):
+def draw(name, ids, t, x, exchanged, reasons, phase, ball, kicking, images,
+         manual=False):
     """Yield one composed RGB frame per native source frame."""
     cv2.setNumThreads(1)
 
@@ -96,7 +97,8 @@ def draw(name, ids, t, x, exchanged, reasons, phase, ball, kicking, images):
     text(base, f"{t[-1]:+.0f} ms", 1792, 746, .58, MUTED)
     text(base, f"Amber = {SIDES[kicking]} leg withheld", 235, 746, .56, MUTED)
     zero = position(0)
-    text(base, "0   BALL STARTS MOVING", zero-9, 746, .57, GREEN)
+    marker = "0   BALL STARTS MOVING"+("   (chosen by hand)" if manual else "")
+    text(base, marker, zero-9, 746, .57, GREEN)
     cv2.line(base, (zero, 682), (zero, 719), WHITE, 3)
     spot, radius = point((ball["x"], ball["y"])), round(ball["radius"]/2)
 

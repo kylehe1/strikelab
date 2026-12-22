@@ -12,6 +12,7 @@ from multiprocessing import get_context
 import os
 from pathlib import Path
 import platform
+import shlex
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -27,6 +28,7 @@ from .track import ANKLE, SIDES, chains, load_rules, missing, select, track
 RTM = Path(__file__).resolve().parents[2]/"experiments/rtm"
 PYTHON = RTM/".venv"/("Scripts/python.exe" if os.name == "nt" else "bin/python")
 SLOW = 8
+REVIEW_SECONDS = .25
 
 PAGE = """<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -123,7 +125,40 @@ def table(path, ids, pts, base, t, phase, views):
         writer.writerows(rows)
 
 
-def replay(recording, kicking, out):
+def command(recording, kicking, out):
+    python = Path(sys.executable)
+    if python.is_relative_to(Path.cwd()):
+        python = python.relative_to(Path.cwd())
+    return shlex.join([str(python), "-m", "strikelab.replay", str(recording),
+                       "--kicking-foot", kicking, "--out", str(out)])
+
+
+def choose_onset(result, manual, review):
+    """Return the onset record. Only an uncertain proposal can be replaced by hand."""
+    status, onset = result["status"], result.get("onset")
+    if status == "confirmed":
+        if manual is not None:
+            raise ValueError(f"Ball onset was found automatically at frame {onset['frame']}. "
+                             "Run again without --onset-frame")
+        return dict(source="automatic", **onset)
+    detail = "; ".join(result["warnings"]) or result["reason"]
+    if status != "uncertain" or onset is None or "ball" not in result:
+        raise ValueError(f"Ball onset is {status}: {detail}. There is no frame to review")
+    pts, base = result["video"]["pts"], Fraction(result["video"]["time_base"])
+    shown = window(pts, base, onset["frame"], REVIEW_SECONDS, REVIEW_SECONDS)
+    first, last = int(shown[0]), int(shown[-1])
+    if manual is None:
+        page = review(first, last)
+        raise ValueError(f"Ball onset is uncertain near frame {onset['frame']}: {detail}\n"
+                         f"Choose the frame yourself at {page}")
+    if not first < manual <= last:
+        raise ValueError(f"--onset-frame must be from {first+1} to {last}, the frames on the "
+                         "review page that have an earlier frame to compare")
+    return dict(source="manual", frame=manual, pts=pts[manual], seconds=float(pts[manual]*base),
+                automatic=dict(status=status, warnings=result["warnings"], **onset))
+
+
+def replay(recording, kicking, out, manual=None):
     from .render import SIZE, draw
 
     start = perf_counter()
@@ -134,12 +169,17 @@ def replay(recording, kicking, out):
     rules, digest = load_rules()
     with ProcessPoolExecutor(1, mp_context=get_context("spawn")) as worker:
         result, _ = analyze(recording, worker)
-    if result["status"] != "confirmed":
-        detail = "; ".join(result["warnings"]) or result["reason"]
-        frame = f" near frame {result['onset']['frame']}" if "onset" in result else ""
-        raise ValueError(f"Ball onset is {result['status']}{frame}: {detail}")
+
+    def review(first, last):
+        from .review import make
+
+        folder = out.with_name(out.name+"-review")
+        make(folder, recording, result, source, first, last, command(recording, kicking, out))
+        return folder/"index.html"
+
+    chosen = choose_onset(result, manual, review)
     found = perf_counter()
-    video, ball, onset = result["video"], result["ball"], result["onset"]["frame"]
+    video, ball, onset = result["video"], result["ball"], chosen["frame"]
     pts, base = video["pts"], Fraction(video["time_base"])
     ids = window(pts, base, onset, rules["window_seconds"]["before"],
                  rules["window_seconds"]["after"])
@@ -166,7 +206,7 @@ def replay(recording, kicking, out):
         print("Rendering", flush=True)
         slow = base*SLOW
         images = draw(recording.stem, ids, t, x, exchanged, reasons, phase, ball, side,
-                      verified(frames.read(*span), records))
+                      verified(frames.read(*span), records), manual is not None)
         frames.write(folder/"replay.mp4", images, ts-ts[0], SIZE,
                      Fraction(round(video["mean_fps"]), SLOW), slow)
         table(folder/"frames.csv", ids, pts, base, t, phase,
@@ -175,8 +215,13 @@ def replay(recording, kicking, out):
         shown = sum(not r[side] for r in reasons)
         summary = (f"{kicking.capitalize()} kicking ankle shown on {shown} of {len(ids)} frames. "
                    "This is coverage, not accuracy.")
+        if manual is not None:
+            guess = chosen["automatic"]
+            summary += (f" Ball start chosen by hand at frame {onset}. The detector was unsure and "
+                        f"proposed frame {guess['frame']} ({'; '.join(guess['warnings'])}).")
         page = PAGE
-        for key, value in dict(NAME=html.escape(recording.stem), SUMMARY=summary,
+        for key, value in dict(NAME=html.escape(recording.stem),
+                               SUMMARY=html.escape(summary),
                                TIMES=json.dumps([float((p-ts[0])*slow) for p in ts.tolist()]),
                                ONSET=str(onset-ids[0])).items():
             page = page.replace(key, value)
@@ -184,7 +229,7 @@ def replay(recording, kicking, out):
         done = perf_counter()
         record = dict(
             recording=recording.name, source_sha256=source, kicking_foot=kicking,
-            onset=dict(source="automatic", **result["onset"]), ball=ball,
+            onset=chosen, ball=ball,
             window=dict(first=int(ids[0]), last=int(ids[-1]), frames=len(ids),
                         time_base=str(base), **rules["window_seconds"]),
             rules=dict(name=rules["name"], sha256=digest),
@@ -206,13 +251,15 @@ def main(argv=None):
     parser.add_argument("recording", type=Path)
     parser.add_argument("--kicking-foot", choices=SIDES, default="right")
     parser.add_argument("--out", type=Path, required=True, help="a new folder for the replay")
+    parser.add_argument("--onset-frame", type=int, metavar="N",
+                        help="first frame where the ball moves, from the review page")
     args = parser.parse_args(argv)
     if not args.recording.is_file():
         parser.error(f"No recording at {args.recording}")
     if args.out.exists():
         parser.error(f"{args.out} already exists. Choose a new folder")
     try:
-        record = replay(args.recording, args.kicking_foot, args.out)
+        record = replay(args.recording, args.kicking_foot, args.out, args.onset_frame)
     except (OSError, ValueError, IndexError, EOFError, RuntimeError) as exc:
         print(f"No replay made for {args.recording.name}. {exc}", file=sys.stderr)
         return 1
