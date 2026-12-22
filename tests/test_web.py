@@ -205,3 +205,21 @@ def test_command_starts_and_stops(tmp_path, kind):
         assert "http://127.0.0.1:" in process.stdout.readline()
         process.send_signal(kind)
         assert process.wait(10) == 0
+
+
+@pytest.mark.parametrize(("said", "status", "message"), [
+    ("Ball onset is miss: No departure near selected placement. There is no frame to review",
+     "declined", "did not see it leave its spot"),
+    ("No person found around the kick", "error", "could not see a person"),
+    ("Unverified det model at outputs/det.onnx", "error", "leg-tracking files"),
+    ("[Errno 28] No space left on device", "error", "disk is full"),
+    ("Something new", "error", "could not make this replay")])
+def test_problems_say_what_happened_and_what_to_do(said, status, message):
+    result = web.explain(f"noise\nNo replay made for kick.MOV. {said}\n", "kick.MOV")
+    assert result["status"] == status and message in result["message"] and result["next"]
+    assert result["detail"] in said
+
+
+def test_pages_carry_their_own_style(site):
+    page = site.ask("GET", "/")[1].decode()
+    assert "--paper" in page and "/*STYLE*/" not in page and "http" not in page

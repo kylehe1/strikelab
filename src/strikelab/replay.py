@@ -21,7 +21,8 @@ from time import perf_counter
 import numpy as np
 
 from . import frames
-from .phases import phases
+from .pages import STYLE
+from .phases import PHASES, phases
 from .pipeline import analyze
 from .track import ANKLE, SIDES, chains, load_rules, missing, select, track
 
@@ -34,25 +35,86 @@ PAGE = """<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>StrikeLab · NAME</title>
 <style>
-body{background:#11160f;color:#edf4df;font:16px/1.5 system-ui;margin:2vw auto;padding:0 3vw;max-width:1536px}
-video{width:100%;display:block;aspect-ratio:1920/760;background:#000}
-nav{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:14px 0}
-button{font:600 14px ui-monospace,monospace;background:#26331f;border:1px solid #526944;color:#e4f4d7;padding:10px 15px;border-radius:6px;cursor:pointer}
-button:hover,button:focus-visible{border-color:#bbf778}a{color:#bbf778}p{color:#beccb4}
+STYLE
+video{width:100%;display:block;aspect-ratio:1920/760;background:var(--ink)}
+.rail{position:relative;height:42px;margin:0 20px;cursor:pointer}
+.rail i{position:absolute;top:18px;height:7px;background:var(--soft)}
+.rail i.on{background:var(--green);border-left:2px solid var(--paper)}
+#head{position:absolute;top:14px;width:15px;height:15px;background:var(--ink);transform:translateX(-50%) rotate(45deg)}
+#phases{display:grid;grid-template-columns:repeat(6,1fr);gap:0;align-items:stretch;border:solid var(--ink);border-width:1px 0}
+#phases button{display:flex;flex-direction:column;border:0;border-right:1px solid var(--ink);padding:12px 14px;text-align:left;font-weight:400;font-size:12px;line-height:1.5}
+#phases button:last-child{border-right:0}#phases button:focus-visible{outline-offset:-4px}
+#phases b{display:block;font:800 clamp(13px,1.25vw,18px)/1.4 var(--display);letter-spacing:-.03em}
+#phases [aria-current=true]{background:var(--green);color:#fff}#phases span{display:block}
+.bar{padding:14px 20px;border-bottom:1px solid var(--ink)}
+#where{margin-left:auto;font:600 15px var(--mono)}
+.notes{display:grid;grid-template-columns:1fr 1fr}.notes section{padding:20px}.notes section+section{border-left:1px solid var(--ink)}
+@media(max-width:700px){#phases{grid-template-columns:1fr 1fr}#phases button{border-bottom:1px solid var(--ink)}#phases button:nth-child(2n){border-right:0}
+.notes{grid-template-columns:1fr}.notes section+section{border-left:0;border-top:1px solid var(--ink)}#where{margin-left:0;width:100%}}
 </style>
-<h1>NAME</h1>
+<div class="sheet">
+<header class="top"><span class="brand">strikelab</span><span class="m">Slow-motion replay / 8× slower</span><span class="lines"></span></header>
+<div class="band"><h1>NAME</h1></div>
+<main>
 <video controls playsinline preload="auto" src="replay.mp4" aria-label="Original and overlay in slow motion"></video>
-<nav><button id="prev">← Frame</button><button id="next">Frame →</button><button id="zero">Ball starts moving</button>
-<a href="replay.mp4">MP4</a><a href="frames.csv">Frame CSV</a><a href="run.json">Run details</a></nav>
-<p>SUMMARY</p>
-<p>Prototype, not validated. 8× slow motion. Cyan is the left leg and orange is the right. Grey dashes are withheld estimates. Phases are approximate, and zero is the first visible ball movement, not measured contact.</p>
+<div class="rail" id="rail" aria-hidden="true"><span id="head"></span></div>
+<nav id="phases" aria-label="Approximate phases"></nav>
+<nav class="bar" aria-label="Frames"><button id="prev">← Frame</button><button id="next">Frame →</button><button class="go" id="zero">Ball starts moving</button>
+<output id="where" aria-live="off"></output></nav>
+<div class="notes"><section><h2>Reading the replay</h2>
+<p>Pick a phase to jump to its first frame. The left and right arrow keys step one frame.</p>
+<p>Cyan is the left leg and orange is the right. Grey dashes are withheld estimates. Phases are approximate, and zero is the first visible ball movement, not measured contact.</p>
+<p>Prototype, not validated.</p></section>
+<section><h2>This kick</h2><p>SUMMARY</p>DETAILS
+<p><a href="replay.mp4">MP4</a> · <a href="frames.csv">Frame CSV</a> · <a href="run.json">Run details</a></p></section></div>
+</main></div>
 <script>
-const times=TIMES,onset=ONSET,v=document.querySelector('video')
-const seek=i=>{v.pause();v.currentTime=times[Math.max(0,Math.min(times.length-1,i))]+.009}
-const step=n=>seek(times.findLastIndex(t=>t<=v.currentTime+.0001)+n)
-document.querySelector('#prev').onclick=()=>step(-1)
-document.querySelector('#next').onclick=()=>step(1)
-document.querySelector('#zero').onclick=()=>seek(onset)
+const {times,onset,first,names,spans,manual}=DATA
+const $=id=>document.getElementById(id), v=document.querySelector('video'), last=times.length-1
+const at=()=>Math.max(0,times.findLastIndex(t=>t<=v.currentTime+.0001))
+const seek=i=>{v.pause();v.currentTime=times[Math.max(0,Math.min(last,i))]+.009}
+const ms=i=>{const n=(times[i]-times[onset])*125;return (n>0?'+':'')+n.toFixed(1)+' ms'}
+const step=n=>seek(at()+n)
+$('prev').onclick=()=>step(-1)
+$('next').onclick=()=>step(1)
+$('zero').onclick=()=>seek(onset)
+// Spans are runs of frames with one phase. An empty name means the phase is unknown there.
+spans.forEach(([name,from],k)=>{
+ const bar=document.createElement('i'), end=times[spans[k+1]?.[1]??last]
+ bar.className=name?'on':'';bar.style.left=times[from]/times[last]*100+'%';bar.style.width=(end-times[from])/times[last]*100+'%'
+ $('head').before(bar)
+})
+const buttons=names.map((name,k)=>{
+ const button=document.createElement('button'), title=document.createElement('b'), found=spans.find(s=>s[0]===name)
+ title.textContent=name
+ button.append(String(k+1).padStart(2,'0'),title)
+ const lines=!found?['Not detected']:name==='Strike'?['Frame '+(first+found[1]),manual?'Chosen by hand':'Ball starts moving']:
+  ['About frame '+(first+found[1]),found[1]?ms(found[1]):'Start of replay']
+ for(const line of lines){const span=document.createElement('span');span.textContent=line;button.append(span)}
+ button.disabled=!found
+ if(found)button.onclick=()=>seek(found[1])
+ $('phases').append(button);return button
+})
+$('rail').onclick=e=>{const box=$('rail').getBoundingClientRect(), t=(e.clientX-box.left)/box.width*times[last];seek(times.findLastIndex(x=>x<=Math.max(0,t)))}
+let shown
+function show(){
+ const i=at()
+ if(i!==shown){
+  shown=i
+  const name=spans.findLast(s=>s[1]<=i)[0]
+  $('head').style.left=times[i]/times[last]*100+'%'
+  $('where').textContent='Frame '+(first+i)+' / '+ms(i)
+  buttons.forEach((b,k)=>b.setAttribute('aria-current',names[k]===name))
+ }
+ if(!v.paused)requestAnimationFrame(show)
+}
+for(const event of ['play','pause','seeking','seeked','timeupdate'])v.addEventListener(event,show)
+show()
+// Captured first, or a focused player would jump by seconds.
+addEventListener('keydown',e=>{
+ if(!['ArrowLeft','ArrowRight'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey)return
+ e.preventDefault();e.stopPropagation();step(e.key==='ArrowRight'?1:-1)
+},true)
 </script></html>
 """
 
@@ -215,15 +277,21 @@ def replay(recording, kicking, out, manual=None):
         shown = sum(not r[side] for r in reasons)
         summary = (f"{kicking.capitalize()} kicking ankle shown on {shown} of {len(ids)} frames. "
                    "This is coverage, not accuracy.")
+        details = ""
         if manual is not None:
             guess = chosen["automatic"]
-            summary += (f" Ball start chosen by hand at frame {onset}. The detector was unsure and "
-                        f"proposed frame {guess['frame']} ({'; '.join(guess['warnings'])}).")
+            summary += (f" Ball start chosen by hand at frame {onset}. StrikeLab was unsure and "
+                        f"had suggested frame {guess['frame']}.")
+            details = ("<details><summary>Why StrikeLab was unsure</summary><p>"
+                       f"{html.escape('; '.join(guess['warnings']))}</p></details>")
+        # Same first frames as run.json, plus where the phase is unknown.
+        spans = [[p, i] for i, p in enumerate(phase.tolist()) if i == 0 or p != phase[i-1]]
+        data = dict(times=[float((p-ts[0])*slow) for p in ts.tolist()], onset=int(onset-ids[0]),
+                    first=int(ids[0]), names=PHASES, spans=spans, manual=manual is not None)
         page = PAGE
-        for key, value in dict(NAME=html.escape(recording.stem),
+        for key, value in dict(STYLE=STYLE, DATA=json.dumps(data), DETAILS=details,
                                SUMMARY=html.escape(summary),
-                               TIMES=json.dumps([float((p-ts[0])*slow) for p in ts.tolist()]),
-                               ONSET=str(onset-ids[0])).items():
+                               NAME=html.escape(recording.stem)).items():
             page = page.replace(key, value)
         (folder/"index.html").write_text(page)
         done = perf_counter()

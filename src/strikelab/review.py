@@ -6,44 +6,73 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import frames
+from .pages import STYLE, plain
 
 PAGE = """<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>StrikeLab · Choose the frame · NAME</title>
 <style>
-*{box-sizing:border-box}body{background:#11160f;color:#edf4df;font:16px/1.5 system-ui;margin:1.5vw auto;padding:0 2vw;max-width:1700px}
-h1{font-size:26px;margin:8px 0}p{color:#beccb4;margin:8px 0}strong,output{color:#bbf778}
-.views{display:grid;grid-template-columns:1.6fr 1fr;gap:12px}figure{margin:0}canvas{width:100%;display:block;background:#000}
-figcaption{color:#beccb4;font-size:14px;margin-top:4px}
-nav{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin:12px 0}
-button{font:600 15px ui-monospace,monospace;background:#26331f;border:1px solid #526944;color:#e4f4d7;padding:10px 15px;border-radius:6px;cursor:pointer}
-button:hover,button:focus-visible{border-color:#bbf778}[hidden]{display:none!important}button:disabled{opacity:.4;cursor:default}#confirm,#make{background:#bbf778;color:#152208}
-input[type=range]{width:100%}output{font:600 20px ui-monospace,monospace}
-code{display:block;background:#1d2718;border:1px solid #526944;padding:12px;border-radius:6px;overflow-wrap:anywhere;color:#edf4df;user-select:all}
-#chosen{border-top:1px solid #435239;margin-top:16px;padding-top:8px}
-@media(max-width:900px){.views{grid-template-columns:1fr}}
+STYLE
+h1{font-size:clamp(24px,2.6vw,36px)}.band p:not(.home){max-width:1000px;margin:8px 0 0}
+.views{display:grid;grid-template-columns:1.6fr 1fr;border-bottom:1px solid var(--ink)}
+figure{margin:0}figure+figure{border-left:1px solid var(--ink)}canvas{width:100%;display:block;background:var(--ink)}
+figcaption{color:var(--muted);font-size:14px;padding:8px 20px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--ink)}
+.three>div{padding:10px 20px;border-right:1px solid var(--ink)}.three>div:last-child{border:0}
+.three b,.three output{display:block;font:800 20px/1.3 var(--display);letter-spacing:-.03em}
+.three .seen{background:var(--ink);color:#fff}.three .mine.set{background:var(--green);color:#fff}
+.three small{font:12px var(--mono);display:block;min-height:1.5em}
+/* Always in reach while looking at the frames. */
+.dock{position:sticky;bottom:0;background:var(--paper);border-bottom:1px solid var(--ink)}
+.scrub{position:relative;margin:0 20px;padding-top:26px}
+input[type=range]{width:100%;margin:0;display:block;height:28px;appearance:none;-webkit-appearance:none;background:linear-gradient(var(--ink),var(--ink)) center/100% 2px no-repeat;cursor:pointer}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:26px;background:var(--ink);border:0}
+input[type=range]::-moz-range-thumb{width:16px;height:26px;background:var(--ink);border:0;border-radius:0}
+.flag{position:absolute;top:6px;height:24px;border-left:2px solid var(--green);padding-left:5px;font:11px/1 var(--mono);white-space:nowrap;color:var(--green);pointer-events:none}
+.flag.left{border-left:0;border-right:2px solid var(--ink);padding:0 5px 0 0;color:var(--ink);transform:translateX(-100%)}
+.steps{padding:10px 20px 14px}.steps label{font-size:15px}
+#confirm{margin-left:auto}#hint:not(:empty){font-size:14px}
+code{display:block;background:#fff;border:1px solid var(--ink);padding:12px;font:14px/1.5 var(--mono);overflow-wrap:anywhere;user-select:all;margin-bottom:12px}
+#chosen{border-bottom:1px solid var(--ink);padding:16px 20px}#chosen p{margin:0 0 12px}
+.foot{margin:0;padding:16px 20px;color:var(--muted);max-width:1000px}
+@media(max-width:900px){.views{grid-template-columns:1fr}figure+figure{border-left:0;border-top:1px solid var(--ink)}}
+@media(max-width:700px){#confirm{width:100%}.three>div{padding:10px}.three b,.three output{font-size:15px}.three small{font-size:11px}}
 </style>
-<h1>NAME · When does the ball first move?</h1>
-<p>StrikeLab stopped because it was unsure: <strong>WARNING</strong>. Step through the original frames and find the first one where the ball has visibly moved.</p>
+<div class="sheet">
+<header class="top"><span class="brand">strikelab</span><span class="m">Choose the frame / NAME</span><span class="lines"></span></header>
+<div class="band"><h1>When does the ball first move?</h1>
+<p>StrikeLab was not sure, so it needs your eyes. REASON Step through the frames and confirm the first one where the ball has visibly moved.</p></div>
+<main>
 <div class="views">
 <figure><canvas id="full" width="1920" height="1080"></canvas><figcaption>Full frame. The green circle is where StrikeLab thinks the ball was resting.</figcaption></figure>
-<figure><canvas id="zoom" width="960" height="864"></canvas><figcaption>Close-up of the same spot. The view and circle stay fixed, so the ball leaves them when it moves.</figcaption></figure>
+<figure><canvas id="zoom" width="960" height="864"></canvas><figcaption>Close-up. The circle stays put, so the ball leaves it when it moves.</figcaption></figure>
 </div>
-<input id="slider" type="range" aria-label="Frame">
-<nav><button id="back5">← 5</button><button id="back">← Frame</button><button id="next">Frame →</button><button id="next5">5 →</button>
-<button id="guess">StrikeLab's guess</button><label><input id="circle" type="checkbox" checked> Show circle</label>
-<output id="where" aria-live="polite"></output></nav>
-<p>Use the left and right arrow keys to step. If the circle is on the wrong ball, or you cannot tell when it moves, close this page. Choosing a frame does not fix a wrong ball position.</p>
-<nav><button id="confirm">The ball first moves in this frame</button><span id="hint"></span></nav>
-<section id="chosen" hidden><p>You chose frame <strong id="number"></strong>. <span id="how">Run this command from the StrikeLab folder to make the replay:</span></p>
-<code id="command"></code><nav><button id="copy">Copy command</button><button id="make" hidden>Make the replay</button><button id="clear">Clear choice</button></nav>
-<p id="problem" role="alert"></p></section>
+<div class="three">
+<div><span class="m k">StrikeLab suggests</span><b id="suggested"></b><small>A guess to check</small></div>
+<div class="seen"><span class="m">You are looking at</span><output id="where" aria-live="polite"></output><small id="gap"></small></div>
+<div class="mine" id="mine"><span class="m">You confirmed</span><b id="confirmed">Nothing yet</b><small id="mark"></small></div>
+</div>
+<div class="dock"><div class="scrub"><span class="flag left" id="guessflag">Suggested</span><span class="flag" id="myflag" hidden>Yours</span>
+<input id="slider" type="range" aria-label="Frame"></div>
+<nav class="steps" aria-label="Frames"><button id="back5">← 5</button><button id="back">← Frame</button><button id="next">Frame →</button><button id="next5">5 →</button>
+<button id="guess">Go to suggested frame</button><label><input id="circle" type="checkbox" checked> Show circle</label>
+<span id="hint"></span><button class="go" id="confirm"></button></nav></div>
+<section id="chosen" hidden><p>You confirmed frame <strong id="number"></strong>. <span id="how">Run this command from the StrikeLab folder to make the replay:</span></p>
+<code id="command"></code><nav><button id="copy">Copy command</button><button class="go" id="make" hidden>Make the replay</button><button id="clear">Clear my choice</button></nav>
+<p id="problem" class="problem" role="alert"></p></section>
+<p class="foot">The left and right arrow keys step one frame. If the circle is on the wrong ball, or you cannot tell when it moves, stop here without confirming. Choosing a frame does not fix a wrong ball position.</p>
+<details class="foot"><summary>Exact detector message</summary><p>WARNING</p></details>
+</main></div>
 <script>
 const data=DATA
 const $=id=>document.getElementById(id), full=$('full').getContext('2d'), zoom=$('zoom').getContext('2d')
 const images=new Map(), slider=$('slider')
 let frame=data.start, chosen=null
 slider.min=data.first; slider.max=data.last
+$('suggested').textContent='Frame '+data.guess
+// The slider's 16px thumb never hangs over its ends.
+const place=(flag,i)=>{const p=(i-data.first)/(data.last-data.first);flag.style.left='calc(8px + '+p+' * (100% - 16px))'}
+place($('guessflag'),data.guess)
 // Keep a few decoded neighbours only. Native frames are large.
 function load(i){
  if(!images.has(i)){const image=new Image();image.onload=()=>{if(i===frame)draw()};image.src=i+'.jpg';images.set(i,image)}
@@ -57,8 +86,8 @@ function draw(){
  full.drawImage(image,0,0)
  zoom.imageSmoothingEnabled=false
  zoom.drawImage(image,left,top,wide,high,0,0,960,864)
- if($('circle').checked)for(const [c,cx,cy,r,w] of [[full,x,y,radius,4],[zoom,(x-left)*scale,(y-top)*scale,radius*scale,2]]){
-  c.strokeStyle='#bbf778';c.lineWidth=w;c.beginPath();c.arc(cx,cy,r,0,7);c.stroke()
+ if($('circle').checked)for(const [c,cx,cy,r,w] of [[full,x,y,radius,4],[zoom,(x-left)*scale,(y-top)*scale,radius*scale,3]]){
+  c.strokeStyle='#8dff5a';c.lineWidth=w;c.beginPath();c.arc(cx,cy,r,0,7);c.stroke()
  }
  document.body.dataset.drawn=frame
 }
@@ -67,7 +96,9 @@ function show(i){
  for(const key of images.keys())if(Math.abs(key-frame)>6)images.delete(key)
  for(let j=0;j<4;j++)for(const n of [frame+j,frame-j])if(n>=data.first&&n<=data.last)load(n)
  const ms=data.ms[frame-data.first], gap=frame-data.guess
- $('where').textContent='Frame '+frame+'   '+(gap?(gap>0?'+':'')+gap+' from guess, '+(ms>0?'+':'')+ms.toFixed(1)+' ms':"StrikeLab's guess")
+ $('where').textContent='Frame '+frame
+ $('gap').textContent=gap?Math.abs(gap)+(gap>0?' after':' before')+' suggested, '+(ms>0?'+':'')+ms.toFixed(1)+' ms':'The suggested frame'
+ $('confirm').textContent='The ball first moves in frame '+frame
  slider.value=frame
  $('back').disabled=$('back5').disabled=frame===data.first
  $('next').disabled=$('next5').disabled=frame===data.last
@@ -79,6 +110,11 @@ function choose(i){
  chosen=i
  $('chosen').hidden=i===null
  $('number').textContent=i??''
+ $('confirmed').textContent=i===null?'Nothing yet':'Frame '+i
+ $('mark').textContent=i===null?'':'This becomes time zero'
+ $('mine').classList.toggle('set',i!==null)
+ $('myflag').hidden=i===null
+ if(i!==null)place($('myflag'),i)
  $('command').textContent=i===null?'':data.command+' --onset-frame '+i
  $('copy').textContent='Copy command'
 }
@@ -145,8 +181,9 @@ def make(folder, recording, result, source, first, last, command):
                                [cv2.IMWRITE_JPEG_QUALITY, 95]):
                 raise OSError(f"Cannot write review frame {i}")
         page = PAGE
-        for key, value in dict(NAME=html.escape(recording.stem),
-                               WARNING=html.escape("; ".join(result["warnings"]))).items():
+        for key, value in dict(STYLE=STYLE, REASON=html.escape(plain(result["warnings"])),
+                               WARNING=html.escape("; ".join(result["warnings"])),
+                               NAME=html.escape(recording.stem)).items():
             page = page.replace(key, value)
         # The path is data inside a script, so it cannot be allowed to close the tag.
         page = page.replace("=DATA\n", "="+json.dumps(data).replace("<", "\\u003c")+"\n")

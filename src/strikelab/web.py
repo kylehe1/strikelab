@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
 from . import frames
+from .pages import STYLE, plain
 from .track import SIDES
 
 FOLDER = Path("outputs/web")
@@ -29,7 +30,8 @@ LIMIT = 4*2**30
 SPARE = 2**30  # Room for review frames and the replay.
 TYPES = {".html": "text/html; charset=utf-8", ".jpg": "image/jpeg", ".mp4": "video/mp4",
          ".csv": "text/csv; charset=utf-8", ".json": "application/json"}
-HOME = '<p><a href="/" style="color:#bbf778">← Another kick</a></p>\n'
+# Inherits its color, so it also reads on replays saved with the earlier dark look.
+HOME = '<p class="home"><a href="/" style="color:inherit">← Another kick</a></p>\n'
 
 
 class Refused(Exception):
@@ -48,29 +50,49 @@ def check(path):
         frames.rgb(next(decode(path)).image)
     except (FFmpegError, IndexError, StopIteration):
         raise Refused(400, "This file could not be read as a video. It may be damaged or "
-                           "incomplete.") from None
+                           "incomplete. Copy it from your phone again, or choose another.") from None
     except ValueError as exc:
         message = str(exc)
         if "1920 x 1080" in message:
             size = message.rsplit("got ", 1)[-1]
-            message = f"This video is {size}. StrikeLab needs 1920 x 1080."
+            message = (f"This video is {size}. StrikeLab needs 1920 x 1080. "
+                       "Film in landscape at 1080p.")
         elif message.startswith("Unsupported color"):
             message = ("This video's color format or rotation is not supported. Use an original "
                        "iPhone recording filmed in landscape and right side up.")
         raise Refused(400, message) from None
 
 
+PROBLEMS = (
+    ("No person found", "StrikeLab could not see a person around the kick.",
+     "Use a video that shows your whole body from the run-up to the follow-through."),
+    (r"No pose environment|(Missing|Unverified) \w+ model",
+     "The leg-tracking files are missing or do not match.",
+     "Follow One-time setup in the StrikeLab README, then add the video again."),
+    (".*No space left on device", "The disk is full.",
+     "Free some space, then add the video again."),
+)
+
+
 def explain(errors, name):
-    """Turn the engine's last words into a status and a message for the page."""
+    """Turn the engine's last words into a result for the page."""
     detail = errors.rpartition(f"No replay made for {name}. ")[2].strip()
     if not detail or detail == errors.strip():
-        return "error", "StrikeLab stopped unexpectedly.", errors.strip()[-1500:]
+        return dict(status="error", message="StrikeLab stopped unexpectedly.",
+                    next="Add the video again. If it stops again, the technical details may say why.",
+                    detail=errors.strip()[-1500:])
     if match := re.match(r"Ball onset is \w+: (.*)\. There is no frame to review", detail):
-        return ("declined", "StrikeLab could not find a ball that rested and then moved, so there "
-                            "is no frame to check.", match[1])
-    if detail.startswith("No person found"):
-        return "error", "StrikeLab could not see a person around the kick.", detail
-    return "error", "StrikeLab could not make this replay.", detail
+        reason = plain(match[1].split("; "))
+        return dict(status="declined", detail=match[1],
+                    message=f"StrikeLab could not tell when the ball moved. {reason}".strip(),
+                    next="There is no frame for you to choose this time. Try a video where the "
+                         "whole ball is visible, away from the edge, and still for a few seconds "
+                         "before the kick.")
+    for start, message, advice in PROBLEMS:
+        if re.match(start, detail):
+            return dict(status="error", message=message, next=advice, detail=detail)
+    return dict(status="error", message="StrikeLab could not make this replay.",
+                next="Try the video again, or try another one.", detail=detail)
 
 
 class Runs:
@@ -124,7 +146,7 @@ class Runs:
         if foot not in SIDES:
             raise Refused(400, "Choose the kicking foot.")
         if Path(name).suffix.lower() != ".mov":
-            raise Refused(400, "Choose a MOV file.")
+            raise Refused(400, "Choose a MOV file. StrikeLab cannot use other formats yet.")
         if not 0 < size <= LIMIT:
             raise Refused(400, "This file is empty." if size <= 0 else "This file is over 4 GB.")
         run = f"{datetime.now():%Y%m%d-%H%M%S}-{secrets.token_hex(3)}"
@@ -135,7 +157,8 @@ class Runs:
             recording = folder/"original"/f"{stem}.MOV"
             recording.parent.mkdir(parents=True)
             if shutil.disk_usage(folder).free < size+SPARE:
-                raise Refused(507, "There is not enough free disk space for this video.")
+                raise Refused(507, "There is not enough free disk space for this video. "
+                                   "Free some space, then try again.")
             with recording.open("xb") as file:
                 while size:
                     data = stream.read(min(size, 2**20))
@@ -201,8 +224,7 @@ class Runs:
             elif "frame" not in job and (folder/"replay-review/review.json").is_file():
                 result = dict(status="review")
             else:
-                status, message, detail = explain(said, Path(job["name"]).name)
-                result = dict(status=status, message=message, detail=detail)
+                result = explain(said, job["name"])
             self.update(run, **result)
         except (OSError, ValueError) as exc:
             with suppress(OSError, Refused):
@@ -245,6 +267,9 @@ def serve(folder=FOLDER, port=PORT):
                 data = json.dumps(data).encode()
             self.begin(status, mime, len(data))
             self.wfile.write(data)
+
+        def page(self):
+            self.reply(200, UI.read_text().replace("/*STYLE*/", STYLE).encode(), TYPES[".html"])
 
         def move(self, place):
             self.send_response(303)
@@ -294,7 +319,7 @@ def serve(folder=FOLDER, port=PORT):
 
         def get(self, path):
             if path == "/":
-                return self.reply(200, UI.read_bytes(), TYPES[".html"])
+                return self.page()
             if path == "/runs":
                 return self.reply(200, dict(busy=runs.busy, runs=runs.list()))
             match = re.fullmatch(r"/runs/(\d{8}-\d{6}-[0-9a-f]{6})(/.*)", path)
@@ -303,7 +328,7 @@ def serve(folder=FOLDER, port=PORT):
             run, rest = match.groups()
             job = runs.read(run)
             if rest == "/":
-                return self.reply(200, UI.read_bytes(), TYPES[".html"])
+                return self.page()
             if rest == "/state":
                 return self.reply(200, dict(job, seconds=time.time()-job["started"]))
             match = re.fullmatch(r"/(review|replay)/(|replay\.mp4|frames\.csv|run\.json|\d{1,7}\.jpg)",

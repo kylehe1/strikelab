@@ -233,3 +233,46 @@ def test_wrong_size_and_timeline(tmp_path):
     pts, base = make_clip(path, frames=3)
     with pytest.raises(ValueError, match="timeline changed"):
         list(read(path, [p+1 for p in pts], base, 0, 2))
+
+
+@pytest.mark.parametrize("gap", [False, True])
+def test_phase_markers_match_the_saved_phases(recording, tmp_path, monkeypatch, gap):
+    path, _ = recording
+    # Frames 5 to 40, with onset at 25. Approach returns after a gap, and Landing is never found.
+    labels = np.array(["Approach"]*12+["Plant"]*4+["Swing"]*4+["Strike"]+["Follow-through"]*15)
+    if gap:
+        labels[:3] = labels[6:8] = labels[20] = ""
+    monkeypatch.setattr(replay, "phases", lambda *args: labels)
+    out = tmp_path/"out"
+    assert replay.main([str(path), "--out", str(out)]) == 0
+    line = next(x for x in (out/"index.html").read_text().splitlines() if x.endswith("}")
+                and x.startswith("const {times"))
+    data = json.loads(line.partition("}=")[2])
+    with (out/"frames.csv").open() as file:
+        rows = list(csv.DictReader(file))
+    starts = [i for _, i in data["spans"]]+[len(rows)]
+    drawn = [name for (name, a), b in zip(data["spans"], starts[1:]) for _ in range(b-a)]
+    assert drawn == [r["phase"] for r in rows]
+    assert data["first"]+data["onset"] == 25 and len(data["times"]) == len(rows)
+    found = {}
+    for name, i in data["spans"]:
+        found.setdefault(name, data["first"]+i)
+    found.pop("", None)
+    assert found == json.loads((out/"run.json").read_text())["phases"]
+    assert "Landing" not in found and data["names"][-1] == "Landing"
+    assert ("Strike" in found) is not gap
+
+
+def test_every_detector_message_has_plain_words():
+    from pathlib import Path
+    import re
+
+    from strikelab import pages, pipeline
+    text = Path(pipeline.__file__).read_text()
+    said = set(re.findall(r'warnings\.append\("([^"]+)"', text))
+    said |= {"".join(re.findall(r'"([^"]+)"', part)) for part in
+             re.findall(r'result\["reason"\] = ("[^"]+")', text)}
+    said |= {"No departure near selected placement",
+             "No supported departure after a stable interval"}
+    assert said == set(pages.PLAIN)
+    assert pages.plain(["Low localization score", "new"]) == pages.PLAIN["Low localization score"]

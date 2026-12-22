@@ -39,13 +39,14 @@ After the [one-time setup](#one-time-setup), start the page from the StrikeLab f
 
 1. Choose a kick video and the kicking foot, then select **Make the replay**. Use an original 1920 × 1080 MOV filmed in landscape, with one kick.
 2. Watch the progress. A 240 FPS kick took about two and a half minutes on an M2 MacBook. You can reload or close the page while it works, but keep the command running.
-3. If StrikeLab is unsure when the ball moved, it shows the original frames. Confirm the first one where the ball has visibly moved, then select **Make the replay**. The same kick continues with your frame as time zero.
-4. Play the slow-motion replay, step through it, or jump to the first ball movement.
+3. If StrikeLab is unsure when the ball moved, it shows the original frames. The page keeps its suggestion, the frame you are viewing and the frame you confirmed apart. Confirm the first one where the ball has visibly moved, then select **Make the replay**. The same kick continues with your frame as time zero.
+4. Play the slow-motion replay, step through it with the arrow keys, or select a phase to jump to its first frame. Phases are approximate, and one that was not found says **Not detected**.
 
 - **Stop it** with Ctrl+C in the terminal. A kick that is still being processed is lost and must be added again. Finished kicks and kicks waiting for a frame stay listed under **Earlier kicks**.
 - **Everything stays on this computer.** The page accepts connections from this computer only. Each kick has its own folder under `outputs/web/`, holding a copy of your video, the replay and any review frames. Your original file is not touched. Delete a kick's folder to remove it.
 - **One kick at a time.** If StrikeLab finds no ball movement at all, there is no frame to choose, and the page says so. Choosing a frame cannot fix a circle on the wrong ball.
 - Use `--port` if another program is using 8771.
+- After updating StrikeLab, stop the page and start it again. Replays made earlier keep the look they were saved with.
 
 ## Make a replay from the terminal
 
@@ -55,7 +56,7 @@ One command turns an untrimmed kick recording into an 8× slow-motion **Original
 .venv/bin/python -m strikelab.replay footage/session-01/originals/IMG_2800.MOV --kicking-foot right --out outputs/replay/04
 ```
 
-Open `index.html` in the new folder. It sits beside `replay.mp4`, `frames.csv` (raw and tracked ankles per source frame), `pose.jsonl` (unchanged model output) and `run.json` (hashes, onset, window, timings and versions).
+Open `index.html` in the new folder. It has the video and clickable phases, and works without a connection or a running server. It sits beside `replay.mp4`, `frames.csv` (raw and tracked ankles per source frame), `pose.jsonl` (unchanged model output) and `run.json` (hashes, onset, window, timings and versions).
 
 - `--kicking-foot` is `right` by default. Footedness is not detected.
 - `--out` must be a new folder. It appears only when the replay is complete.
