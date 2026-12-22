@@ -1,0 +1,15 @@
+[project]
+name = "strikelab-rtm"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "flatbuffers==26.12.11",
+    "numpy==2.5.5",
+    "onnxruntime==1.32.0",
+    "opencv-contrib-python==5.1.0.95",
+    "opencv-python==5.1.0.95",
+    "packaging==26.4",
+    "protobuf==7.37.1",
+    "rtmlib==0.0.16",
+    "tqdm==4.70.2",
+]
