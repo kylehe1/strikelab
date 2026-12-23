@@ -1,7 +1,7 @@
 """Local page for making a replay in the browser. One person, one kick at a time."""
 
 import argparse
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -18,7 +18,7 @@ import time
 from urllib.parse import parse_qs, urlsplit
 import webbrowser
 
-from . import frames
+from . import byhand, frames
 from .pages import STYLE, plain
 from .track import SIDES
 
@@ -30,6 +30,9 @@ LIMIT = 4*2**30
 SPARE = 2**30  # Room for review frames and the replay.
 TYPES = {".html": "text/html; charset=utf-8", ".jpg": "image/jpeg", ".mp4": "video/mp4",
          ".csv": "text/csv; charset=utf-8", ".json": "application/json"}
+OTHERWISE = ("If you can see the kick, you can choose it yourself. Or try a video where the whole "
+             "ball is visible, away from the edge, and still for a few seconds before the kick.")
+CLOSED = "StrikeLab was closed before this kick finished."
 # Inherits its color, so it also reads on replays saved with the earlier dark look.
 HOME = '<p class="home"><a href="/" style="color:inherit">← Another kick</a></p>\n'
 
@@ -85,9 +88,7 @@ def explain(errors, name):
         reason = plain(match[1].split("; "))
         return dict(status="declined", detail=match[1],
                     message=f"StrikeLab could not tell when the ball moved. {reason}".strip(),
-                    next="There is no frame for you to choose this time. Try a video where the "
-                         "whole ball is visible, away from the edge, and still for a few seconds "
-                         "before the kick.")
+                    next=OTHERWISE)
     for start, message, advice in PROBLEMS:
         if re.match(start, detail):
             return dict(status="error", message=message, next=advice, detail=detail)
@@ -101,6 +102,7 @@ class Runs:
     def __init__(self, folder):
         self.folder, self.lock = folder.resolve(), Lock()
         self.busy, self.process, self.closing = None, None, False
+        self.film, self.viewing = None, Lock()
 
     def read(self, run):
         try:
@@ -108,8 +110,12 @@ class Runs:
         except (OSError, ValueError):
             raise Refused(404, "There is no such kick.") from None
         if job["status"] == "working" and self.busy != run:
-            job.update(status="error", message="StrikeLab was closed before this kick finished. "
-                                               "Add the video again.")
+            if "hand" in job:
+                job.update(status="declined", problem=CLOSED+" Make the replay again.")
+            else:
+                job.update(status="error", message=CLOSED+" Add the video again.")
+        if job["status"] == "declined":
+            job["next"] = OTHERWISE  # Kicks saved before this choice existed say otherwise.
         return job
 
     def write(self, job):
@@ -191,6 +197,44 @@ class Runs:
             self.release()
             raise
 
+    @contextmanager
+    def look(self, run):
+        """Lend the open video of a kick with no frame. Opening it starts no other work."""
+        job = self.read(run)
+        if job["status"] != "declined":
+            raise Refused(409, "This kick is not waiting for your choices.", run=run)
+        path = self.folder/run/"original"/job["name"]
+        with self.viewing:
+            if self.film is None or self.film.path != path:
+                self.shut()
+                try:
+                    self.film = byhand.Film(path)
+                except (OSError, ValueError) as exc:
+                    raise Refused(500, f"This video could not be opened again. {exc}") from None
+            yield job, self.film
+
+    def shut(self):
+        if self.film is not None:
+            self.film.close()
+            self.film = None
+
+    def by_hand(self, run, hand):
+        self.claim(run)
+        try:
+            with self.look(run) as (_, film):
+                try:
+                    byhand.check(hand, film.pts, film.base)
+                except ValueError as exc:
+                    raise Refused(400, str(exc)) from None
+                self.shut()
+            (self.folder/run/"by-hand.json").write_text(json.dumps(hand, indent=1)+"\n")
+            self.update(run, status="working", stage="ball", hand=hand, problem=None,
+                        frames=None, started=time.time())
+            self.start(run)
+        except BaseException:
+            self.release()
+            raise
+
     def start(self, run):
         Thread(target=self.work, args=(run,), daemon=True).start()
 
@@ -202,6 +246,8 @@ class Runs:
                        "--out", str(folder/"replay")]
             if "frame" in job:
                 command += ["--onset-frame", str(job["frame"])]
+            if "hand" in job:
+                command += ["--by-hand", str(folder/"by-hand.json")]
             with (folder/"errors.log").open("w+") as errors:
                 with self.lock:
                     if self.closing:
@@ -225,6 +271,10 @@ class Runs:
                 result = dict(status="review")
             else:
                 result = explain(said, job["name"])
+            if "hand" in job and result["status"] != "done":
+                # The first answer stands, so the choices can be corrected.
+                result = dict(status="declined", problem="That replay was not made. "
+                              f"{result['message']} {result.get('next', '')}".strip())
             self.update(run, **result)
         except (OSError, ValueError) as exc:
             with suppress(OSError, Refused):
@@ -235,6 +285,8 @@ class Runs:
     def close(self):
         with self.lock:
             self.closing, process = True, self.process
+        with self.viewing:
+            self.shut()
         if process is None or process.poll() is not None:
             return
         # An interrupt lets the engine remove its unfinished files.
@@ -331,6 +383,20 @@ def serve(folder=FOLDER, port=PORT):
                 return self.page()
             if rest == "/state":
                 return self.reply(200, dict(job, seconds=time.time()-job["started"]))
+            if match := re.fullmatch(r"/manual/(?:(\d{1,7})\.jpg)?", rest):
+                if not match[1] and job["status"] != "declined":
+                    return self.move("../")
+                with runs.look(run) as (job, film):
+                    if not match[1]:
+                        return self.reply(200, byhand.page(job, film).encode(), TYPES[".html"])
+                    if int(match[1]) >= len(film.pts):
+                        raise Refused(404, "There is no such frame.")
+                    try:
+                        data = film.jpeg(int(match[1]))
+                    except (OSError, ValueError):
+                        runs.shut()  # Start again from a fresh copy next time.
+                        raise Refused(500, "This frame could not be read.") from None
+                return self.reply(200, data, TYPES[".jpg"])
             match = re.fullmatch(r"/(review|replay)/(|replay\.mp4|frames\.csv|run\.json|\d{1,7}\.jpg)",
                                  rest)
             if not match:
@@ -365,16 +431,20 @@ def serve(folder=FOLDER, port=PORT):
                     asked = parse_qs(url.query)
                     run = runs.add(asked.get("name", [""])[0], asked.get("foot", [""])[0], left, Body())
                     return self.reply(201, dict(run=run))
-                match = re.fullmatch(r"/runs/(\d{8}-\d{6}-[0-9a-f]{6})/onset", url.path)
+                match = re.fullmatch(r"/runs/(\d{8}-\d{6}-[0-9a-f]{6})/(onset|manual)", url.path)
                 if not match:
                     return self.send_error(404)
                 if left > 1000:
                     raise Refused(400, "The page sent too much data.")
                 try:
-                    frame = json.loads(Body().read(left))["frame"]
+                    sent = json.loads(Body().read(left))
+                    frame = sent["frame"] if match[2] == "onset" else None
                 except (ValueError, KeyError, TypeError):
                     raise Refused(400, "The page sent no frame.") from None
-                runs.choose(match[1], frame)
+                if match[2] == "onset":
+                    runs.choose(match[1], frame)
+                else:
+                    runs.by_hand(match[1], sent)
                 self.reply(200, dict(run=match[1]))
             except Refused as exc:
                 # Browsers only show a refusal once the whole upload was taken.

@@ -4,6 +4,7 @@ from pathlib import Path
 
 # Inlined into every page, so saved replays and frame pickers still open on their own.
 STYLE = Path(__file__).with_name("style.css").read_text()
+PICKER = STYLE+Path(__file__).with_name("picker.css").read_text()
 
 PLAIN = {
     "Low localization score": "The ball was hard to recognize in this video.",

@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import frames
-from .pages import STYLE, plain
+from .pages import PICKER, plain
 
 PAGE = """<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -14,29 +14,8 @@ PAGE = """<!doctype html>
 <style>
 STYLE
 h1{font-size:clamp(24px,2.6vw,36px)}.band p:not(.home){max-width:1000px;margin:8px 0 0}
-.views{display:grid;grid-template-columns:1.6fr 1fr;border-bottom:1px solid var(--ink)}
-figure{margin:0}figure+figure{border-left:1px solid var(--ink)}canvas{width:100%;display:block;background:var(--ink)}
-figcaption{color:var(--muted);font-size:14px;padding:8px 20px}
-.three{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--ink)}
-.three>div{padding:10px 20px;border-right:1px solid var(--ink)}.three>div:last-child{border:0}
-.three b,.three output{display:block;font:800 20px/1.3 var(--display);letter-spacing:-.03em}
-.three .seen{background:var(--ink);color:#fff}.three .mine.set{background:var(--green);color:#fff}
-.three small{font:12px var(--mono);display:block;min-height:1.5em}
-/* Always in reach while looking at the frames. */
-.dock{position:sticky;bottom:0;background:var(--paper);border-bottom:1px solid var(--ink)}
-.scrub{position:relative;margin:0 20px;padding-top:26px}
-input[type=range]{width:100%;margin:0;display:block;height:28px;appearance:none;-webkit-appearance:none;background:linear-gradient(var(--ink),var(--ink)) center/100% 2px no-repeat;cursor:pointer}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:26px;background:var(--ink);border:0}
-input[type=range]::-moz-range-thumb{width:16px;height:26px;background:var(--ink);border:0;border-radius:0}
-.flag{position:absolute;top:6px;height:24px;border-left:2px solid var(--green);padding-left:5px;font:11px/1 var(--mono);white-space:nowrap;color:var(--green);pointer-events:none}
-.flag.left{border-left:0;border-right:2px solid var(--ink);padding:0 5px 0 0;color:var(--ink);transform:translateX(-100%)}
-.steps{padding:10px 20px 14px}.steps label{font-size:15px}
-#confirm{margin-left:auto}#hint:not(:empty){font-size:14px}
 code{display:block;background:#fff;border:1px solid var(--ink);padding:12px;font:14px/1.5 var(--mono);overflow-wrap:anywhere;user-select:all;margin-bottom:12px}
 #chosen{border-bottom:1px solid var(--ink);padding:16px 20px}#chosen p{margin:0 0 12px}
-.foot{margin:0;padding:16px 20px;color:var(--muted);max-width:1000px}
-@media(max-width:900px){.views{grid-template-columns:1fr}figure+figure{border-left:0;border-top:1px solid var(--ink)}}
-@media(max-width:700px){#confirm{width:100%}.three>div{padding:10px}.three b,.three output{font-size:15px}.three small{font-size:11px}}
 </style>
 <div class="sheet">
 <header class="top"><span class="brand">strikelab</span><span class="m">Choose the frame / NAME</span><span class="lines"></span></header>
@@ -181,7 +160,7 @@ def make(folder, recording, result, source, first, last, command):
                                [cv2.IMWRITE_JPEG_QUALITY, 95]):
                 raise OSError(f"Cannot write review frame {i}")
         page = PAGE
-        for key, value in dict(STYLE=STYLE, REASON=html.escape(plain(result["warnings"])),
+        for key, value in dict(STYLE=PICKER, REASON=html.escape(plain(result["warnings"])),
                                WARNING=html.escape("; ".join(result["warnings"])),
                                NAME=html.escape(recording.stem)).items():
             page = page.replace(key, value)

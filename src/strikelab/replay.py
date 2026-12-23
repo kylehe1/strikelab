@@ -20,7 +20,7 @@ from time import perf_counter
 
 import numpy as np
 
-from . import frames
+from . import byhand, frames
 from .pages import STYLE
 from .phases import PHASES, phases
 from .pipeline import analyze
@@ -46,6 +46,7 @@ video{width:100%;display:block;aspect-ratio:1920/760;background:var(--ink)}
 #phases button:last-child{border-right:0}#phases button:focus-visible{outline-offset:-4px}
 #phases b{display:block;font:800 clamp(13px,1.25vw,18px)/1.4 var(--display);letter-spacing:-.03em}
 #phases [aria-current=true]{background:var(--green);color:#fff}#phases span{display:block}
+#hand{margin:12px 0 0;padding:10px 14px;background:var(--green);color:#fff;font-weight:600}
 .bar{padding:14px 20px;border-bottom:1px solid var(--ink)}
 #where{margin-left:auto;font:600 15px var(--mono)}
 .notes{display:grid;grid-template-columns:1fr 1fr}.notes section{padding:20px}.notes section+section{border-left:1px solid var(--ink)}
@@ -54,7 +55,7 @@ video{width:100%;display:block;aspect-ratio:1920/760;background:var(--ink)}
 </style>
 <div class="sheet">
 <header class="top"><span class="brand">strikelab</span><span class="m">Slow-motion replay / 8× slower</span><span class="lines"></span></header>
-<div class="band"><h1>NAME</h1></div>
+<div class="band"><h1>NAME</h1>BYHAND</div>
 <main>
 <video controls playsinline preload="auto" src="replay.mp4" aria-label="Original and overlay in slow motion"></video>
 <div class="rail" id="rail" aria-hidden="true"><span id="head"></span></div>
@@ -205,6 +206,7 @@ def choose_onset(result, manual, review):
         return dict(source="automatic", **onset)
     detail = "; ".join(result["warnings"]) or result["reason"]
     if status != "uncertain" or onset is None or "ball" not in result:
+        detail = "; ".join(filter(None, [result["reason"], *result["warnings"]]))
         raise ValueError(f"Ball onset is {status}: {detail}. There is no frame to review")
     pts, base = result["video"]["pts"], Fraction(result["video"]["time_base"])
     shown = window(pts, base, onset["frame"], REVIEW_SECONDS, REVIEW_SECONDS)
@@ -220,7 +222,23 @@ def choose_onset(result, manual, review):
                 automatic=dict(status=status, warnings=result["warnings"], **onset))
 
 
-def replay(recording, kicking, out, manual=None):
+def use_hand(result, hand):
+    """Return the onset and ball a person chose. Only a kick with no frame to review allows it."""
+    status, onset = result["status"], result.get("onset")
+    if status == "confirmed" or onset is not None:
+        raise ValueError(f"StrikeLab found frame {onset['frame']} in this video. "
+                         "Run again without --by-hand")
+    video = result["video"]
+    pts, base = video["pts"], Fraction(video["time_base"])
+    kick, ball = byhand.check(hand, pts, base)
+    for mark in (kick, ball):
+        mark.update(source="manual", seconds=float(mark["pts"]*base))
+    automatic = {key: result[key] for key in ("status", "reason", "warnings", "ball")
+                 if key in result}
+    return dict(kick, automatic=automatic), ball
+
+
+def replay(recording, kicking, out, manual=None, hand=None):
     from .render import SIZE, draw
 
     start = perf_counter()
@@ -239,9 +257,13 @@ def replay(recording, kicking, out, manual=None):
         make(folder, recording, result, source, first, last, command(recording, kicking, out))
         return folder/"index.html"
 
-    chosen = choose_onset(result, manual, review)
+    if hand is None:
+        chosen, ball = choose_onset(result, manual, review), result["ball"]
+    else:
+        chosen, ball = use_hand(result, hand)
+    by_person = chosen["source"] == "manual"
     found = perf_counter()
-    video, ball, onset = result["video"], result["ball"], chosen["frame"]
+    video, onset = result["video"], chosen["frame"]
     pts, base = video["pts"], Fraction(video["time_base"])
     ids = window(pts, base, onset, rules["window_seconds"]["before"],
                  rules["window_seconds"]["after"])
@@ -268,7 +290,7 @@ def replay(recording, kicking, out, manual=None):
         print("Rendering", flush=True)
         slow = base*SLOW
         images = draw(recording.stem, ids, t, x, exchanged, reasons, phase, ball, side,
-                      verified(frames.read(*span), records), manual is not None)
+                      verified(frames.read(*span), records), by_person)
         frames.write(folder/"replay.mp4", images, ts-ts[0], SIZE,
                      Fraction(round(video["mean_fps"]), SLOW), slow)
         table(folder/"frames.csv", ids, pts, base, t, phase,
@@ -277,19 +299,29 @@ def replay(recording, kicking, out, manual=None):
         shown = sum(not r[side] for r in reasons)
         summary = (f"{kicking.capitalize()} kicking ankle shown on {shown} of {len(ids)} frames. "
                    "This is coverage, not accuracy.")
-        details = ""
+        details = label = ""
         if manual is not None:
             guess = chosen["automatic"]
             summary += (f" Ball start chosen by hand at frame {onset}. StrikeLab was unsure and "
                         f"had suggested frame {guess['frame']}.")
             details = ("<details><summary>Why StrikeLab was unsure</summary><p>"
                        f"{html.escape('; '.join(guess['warnings']))}</p></details>")
+        if hand is not None:
+            missed = chosen["automatic"]
+            label = ('<p id="hand">Chosen by hand: the kick frame and the ball circle. '
+                     "StrikeLab did not find this kick by itself.</p>")
+            summary += (f" You chose frame {onset} as the first ball movement and circled the "
+                        f"ball in frame {ball['frame']}. StrikeLab did not check that this is a kick.")
+            why = "; ".join([missed["reason"], *missed["warnings"]])
+            details = ("<details><summary>Why StrikeLab found no frame</summary><p>"
+                       f"{html.escape(why)}</p></details>")
         # Same first frames as run.json, plus where the phase is unknown.
         spans = [[p, i] for i, p in enumerate(phase.tolist()) if i == 0 or p != phase[i-1]]
         data = dict(times=[float((p-ts[0])*slow) for p in ts.tolist()], onset=int(onset-ids[0]),
-                    first=int(ids[0]), names=PHASES, spans=spans, manual=manual is not None)
+                    first=int(ids[0]), names=PHASES, spans=spans, manual=by_person)
         page = PAGE
         for key, value in dict(STYLE=STYLE, DATA=json.dumps(data), DETAILS=details,
+                               BYHAND=label,
                                SUMMARY=html.escape(summary),
                                NAME=html.escape(recording.stem)).items():
             page = page.replace(key, value)
@@ -321,13 +353,19 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True, help="a new folder for the replay")
     parser.add_argument("--onset-frame", type=int, metavar="N",
                         help="first frame where the ball moves, from the review page")
+    parser.add_argument("--by-hand", type=Path, metavar="JSON",
+                        help="kick frame and ball circle saved by the local page, for a kick "
+                             "where no frame was found")
     args = parser.parse_args(argv)
     if not args.recording.is_file():
         parser.error(f"No recording at {args.recording}")
     if args.out.exists():
         parser.error(f"{args.out} already exists. Choose a new folder")
     try:
-        record = replay(args.recording, args.kicking_foot, args.out, args.onset_frame)
+        if args.by_hand and args.onset_frame is not None:
+            parser.error("Use --by-hand or --onset-frame, not both")
+        hand = json.loads(args.by_hand.read_text()) if args.by_hand else None
+        record = replay(args.recording, args.kicking_foot, args.out, args.onset_frame, hand)
     except (OSError, ValueError, IndexError, EOFError, RuntimeError) as exc:
         print(f"No replay made for {args.recording.name}. {exc}", file=sys.stderr)
         return 1

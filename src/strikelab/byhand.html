@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>StrikeLab · Choose the kick yourself · <!--NAME--></title>
+<style>
+/*STYLE*/
+h1{font-size:clamp(24px,2.6vw,36px)}.band p:not(.home){max-width:1000px;margin:8px 0 0}
+.track{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--ink)}
+.track li{padding:10px 20px;border-right:1px solid var(--ink);color:var(--muted)}.track li:last-child{border:0}
+.track b{display:block;font:800 18px/1.3 var(--display);letter-spacing:-.03em}.track small{font:12px var(--mono);display:block;min-height:1.5em}
+.track .now{background:var(--ink);color:#fff}.track .set{background:var(--green);color:#fff}
+canvas{touch-action:none}#full,#zoom{cursor:crosshair}
+#where{font:800 20px/1.2 var(--display);letter-spacing:-.03em}.scrub{padding-top:10px}
+.circle{padding:12px 20px 0;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end}.circle label{font-size:14px}
+.circle input[type=number]{display:block;width:104px;font:600 16px var(--mono);padding:8px;border:1px solid var(--ink);border-radius:0;background:#fff}
+.circle .size{flex:1;min-width:180px}#problem{padding:0 20px;margin:0}#problem:not(:empty){padding:10px 20px}
+#checking canvas{height:min(50vh,560px);object-fit:contain}.name{font:600 14px var(--mono)}
+.last{padding:18px 20px}.last p{max-width:900px}
+@media(max-width:900px){.dock{position:static}}
+@media(max-width:700px){.track li{padding:10px}.track b{font-size:14px}}
+</style>
+<div class="sheet">
+<header class="top"><a class="brand" href="/">strikelab</a><span class="m">Choose the kick yourself / <!--NAME--></span><span class="lines"></span></header>
+<div class="band"><p class="home"><a href="../">← Cancel</a></p>
+<h1 id="title" tabindex="-1"></h1><p id="help"></p></div>
+<ol class="track"><li id="s-kick"><b>1. Kick frame</b><small></small></li><li id="s-ball"><b>2. Ball circle</b><small></small></li><li id="s-check"><b>3. Check</b><small></small></li></ol>
+<main>
+<div id="picking">
+<div class="views">
+<figure><canvas id="full" width="1920" height="1080" role="img" aria-label="Full frame"></canvas><figcaption id="fullnote"></figcaption></figure>
+<figure><canvas id="zoom" width="960" height="864" role="img" aria-label="Close-up"></canvas><figcaption id="zoomnote"></figcaption></figure>
+</div>
+<div class="dock">
+<div class="circle" id="circle" hidden><label>Left to right<input id="x" type="number" step="0.5"></label><label>Top to bottom<input id="y" type="number" step="0.5"></label><label>Radius<input id="r" type="number" step="0.1"></label>
+<label class="size">Circle size<input id="size" type="range" step="0.5"></label></div>
+<div class="scrub"><label class="name" for="slider">Video frame</label><input id="slider" type="range" min="0"></div>
+<nav class="steps" aria-label="Frames"><button data-by="-second">← 1 s</button><button data-by="-10">← 10</button><button data-by="-1">← Frame</button><button data-by="1">Frame →</button><button data-by="10">10 →</button><button data-by="second">1 s →</button>
+<output id="where" aria-live="polite"></output><span id="hint"></span><button class="go" id="confirm"></button></nav></div>
+</div>
+<div id="checking" hidden>
+<div class="views" style="grid-template-columns:1fr 1fr">
+<figure><canvas id="before" width="960" height="864" role="img" aria-label="The ball at rest with your circle"></canvas><figcaption id="beforenote"></figcaption></figure>
+<figure><canvas id="after" width="960" height="864" role="img" aria-label="The ball in your kick frame"></canvas><figcaption id="afternote"></figcaption></figure>
+</div>
+<div class="last"><p><strong>Only you can tell if this was a real kick.</strong> StrikeLab did not find it and will not check it. Every time in the replay counts from your kick frame.</p>
+<nav><button id="rekick">Change the frame</button><button id="reball">Change the circle</button><button class="go" id="make">Yes, make the replay →</button></nav></div>
+</div>
+<p id="problem" class="problem" role="alert"></p>
+<div class="foot"><p>StrikeLab found no frame by itself. <!--REASON--></p><p>The left and right arrow keys step one frame. Nothing is made until the last step.</p>
+<details><summary>Exact detector message</summary><p><!--DETAIL--></p></details></div>
+</main></div>
+<script>
+const data=/*DATA*/
+const $=id=>document.getElementById(id), last=data.pts.length-1, [least,most]=data.radius, W=1920, H=1080
+const seconds=i=>(data.pts[i]-data.pts[0])*data.base[0]/data.base[1], second=Math.max(1,Math.round(last/seconds(last)))
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), store='strikelab-'+data.key
+let step='kick', frame=0, kick=null, circle=null, ballFrame=null, look={x:W/2,y:H*.7}, drawn=null, dragging=false
+// One picture at a time, and always the newest one asked for, so scrubbing cannot fall behind.
+const images=new Map()
+let loading=false
+function fetchFrame(i){
+ if(images.has(i))return Promise.resolve(images.get(i))
+ return new Promise((yes,no)=>{const image=new Image();image.onload=()=>{images.set(i,image);if(images.size>16)for(const k of images.keys())if(Math.abs(k-frame)>8&&k!==i){images.delete(k)}yes(image)};image.onerror=no;image.src=i+'.jpg'})
+}
+async function pump(){
+ if(loading)return
+ loading=true
+ try{
+  while(step!=='check'&&drawn!==frame){const i=frame;await fetchFrame(i);if(i===frame||dragging){paint(i)}}
+  $('problem').textContent=''
+  for(const i of [frame+1,frame-1])if(step!=='check'&&drawn===frame&&i>=0&&i<=limit())await fetchFrame(i)
+ }catch{$('problem').textContent='This frame could not be loaded. Check that StrikeLab is still running, then step again.';drawn=null;loading=false;return refresh()}
+ loading=false
+ if(step!=='check'&&drawn!==frame)pump()
+}
+const limit=()=>step==='ball'?kick-1:last
+const wide=()=>clamp((circle?.radius??0)*5,420,H/.9)
+function box(at,w){const h=w*.9;return {left:clamp(at.x-w/2,0,W-w),top:clamp(at.y-h/2,0,H-h),w,h}}
+function ring(c,b,scale){if(!circle)return;c.strokeStyle='#8dff5a';c.lineWidth=3;c.beginPath();c.arc((circle.x-b.left)*scale,(circle.y-b.top)*scale,circle.radius*scale,0,7);c.stroke()}
+function closeup(canvas,image,at,w){const c=canvas.getContext('2d'), b=box(at,w), scale=canvas.width/b.w;c.imageSmoothingEnabled=false;c.drawImage(image,b.left,b.top,b.w,b.h,0,0,canvas.width,canvas.height);ring(c,b,scale);return b}
+let view
+function paint(i){
+ const image=images.get(i);if(!image)return
+ drawn=i;document.body.dataset.drawn=i
+ const c=$('full').getContext('2d');c.drawImage(image,0,0)
+ view=closeup($('zoom'),image,look,wide())
+ if(circle){c.strokeStyle='#8dff5a';c.lineWidth=4;c.beginPath();c.arc(circle.x,circle.y,circle.radius,0,7);c.stroke()}
+ else{c.strokeStyle='#fff';c.lineWidth=3;c.strokeRect(view.left,view.top,view.w,view.h)}
+ refresh()
+}
+function wrong(){
+ if(!circle)return 'Click the center of the ball.'
+ const {x,y,radius}=circle
+ if(![x,y,radius].every(Number.isFinite))return 'Fill in all three circle numbers.'
+ if(radius<least||radius>most)return 'The radius must be from '+least+' to '+most+' pixels.'
+ if(x<radius||y<radius||x+radius>W||y+radius>H)return 'Keep the whole circle inside the picture.'
+ return ''
+}
+function refresh(){
+ const ready=drawn===frame, stop=step==='kick'?(frame?'':'Step forward first, so you can see the ball still before it moves.'):wrong()
+ $('where').textContent='Frame '+frame+' / '+seconds(frame).toFixed(2)+' s'+(ready?'':' …')
+ $('slider').max=limit();$('slider').value=frame
+ for(const b of document.querySelectorAll('[data-by]'))b.disabled=b.dataset.by[0]==='-'?frame===0:frame===limit()
+ $('hint').textContent=stop
+ $('confirm').textContent=step==='kick'?'The ball first moves in frame '+frame:'The circle fits the ball'
+ $('confirm').disabled=!ready||!!stop
+}
+function show(i){frame=clamp(i,0,limit());refresh();pump()}
+function numbers(){for(const [id,key] of [['x','x'],['y','y'],['r','radius'],['size','radius']])if(document.activeElement!==$(id))$(id).value=circle?Math.round(circle[key]*10)/10:''}
+function place(x,y){circle={radius:circle?.radius??50,x:Math.round(x*2)/2,y:Math.round(y*2)/2};$('circle').hidden=false;numbers();save();paint(drawn)}
+function save(){try{sessionStorage[store]=JSON.stringify({step,frame,kick,circle,ballFrame,look})}catch{}}
+function go(to,i){
+ step=to;$('problem').textContent='';drawn=null
+ $('picking').hidden=to==='check';$('checking').hidden=to!=='check';$('circle').hidden=to!=='ball'||!circle
+ $('title').textContent={kick:'When does the ball first move?',ball:'Where was the ball resting?',check:'Is this the kick?'}[to]
+ $('help').textContent={kick:'Drag the slider near the kick, then step to the first frame where the ball has visibly moved.',ball:'Click the center of the ball, then fit the circle to its edge. The ball must still be resting in this frame.',check:'Look at both pictures before you make the replay.'}[to]
+ $('fullnote').textContent=to==='kick'?'Full frame. Click the ball to see it in the close-up.':'Full frame. Click the ball to place the circle.'
+ $('zoomnote').textContent=to==='kick'?'Close-up of the marked area.':'Close-up. Click or drag to move the circle.'
+ for(const s of ['kick','ball','check'])$('s-'+s).className=s===to?'now':(s==='kick'&&kick!==null||s==='ball'&&ballFrame!==null)?'set':''
+ $('s-kick').querySelector('small').textContent=kick===null?'':'Frame '+kick
+ $('s-ball').querySelector('small').textContent=ballFrame===null?'':'In frame '+ballFrame
+ if(to==='check')review();else{numbers();show(i)}
+ save()
+}
+async function review(){
+ $('make').disabled=true
+ $('beforenote').textContent='Frame '+ballFrame+'. The ball rests inside your circle.'
+ $('afternote').textContent='Frame '+kick+'. The first frame where you saw it move. This becomes time zero.'
+ try{const a=await fetchFrame(ballFrame), b=await fetchFrame(kick);if(step!=='check')return
+  closeup($('before'),a,circle,wide());closeup($('after'),b,circle,wide());$('make').disabled=false
+ }catch{$('problem').textContent='The pictures could not be loaded. Check that StrikeLab is still running, then reload.'}
+}
+$('confirm').onclick=()=>{
+ if(step==='kick'){kick=frame;if(ballFrame>=kick)ballFrame=null
+  if(ballFrame!==null)go('check');else go('ball',kick-Math.min(kick,3))}
+ else{ballFrame=frame;go('check')}
+ $('title').focus({preventScroll:true});scrollTo(0,0)
+}
+$('rekick').onclick=()=>go('kick',kick);$('reball').onclick=()=>go('ball',ballFrame)
+$('make').onclick=async()=>{
+ $('make').disabled=true;$('problem').textContent=''
+ const {x,y,radius}=circle, mark=i=>({frame:i,pts:data.pts[i]})
+ try{
+  const reply=await fetch('../manual',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({time_base:data.time_base,kick:mark(kick),ball:{...mark(ballFrame),x,y,radius}})})
+  const answer=await reply.json()
+  if(reply.ok||answer.run===data.key)return location.replace('../')
+  $('problem').textContent=answer.error
+ }catch{$('problem').textContent='StrikeLab is not answering. Check that it is still running, then try again.'}
+ $('make').disabled=false
+}
+for(const b of document.querySelectorAll('[data-by]'))b.onclick=()=>{const by=b.dataset.by;show(frame+(by.endsWith('second')?(by[0]==='-'?-second:second):Number(by)))}
+$('slider').oninput=()=>{dragging=true;show(Number($('slider').value))};$('slider').onchange=()=>{dragging=false;show(frame)}
+$('size').min=least;$('size').max=most
+for(const [id,key] of [['x','x'],['y','y'],['r','radius'],['size','radius']])$(id).oninput=()=>{circle[key]=$(id).value===''?NaN:Number($(id).value);numbers();save();if(!wrong())paint(drawn);else refresh()}
+const spot=(e,canvas)=>{const b=canvas.getBoundingClientRect();return [(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height]}
+$('full').onpointerdown=e=>{if(drawn===null)return;const [u,v]=spot(e,$('full'));look={x:u*W,y:v*H};if(step==='ball')place(look.x,look.y);else{save();paint(drawn)}}
+const drag=e=>{const [u,v]=spot(e,$('zoom'));place(clamp(view.left+u*view.w,0,W),clamp(view.top+v*view.h,0,H))}
+$('zoom').onpointerdown=e=>{if(step==='ball'&&drawn!==null){$('zoom').setPointerCapture(e.pointerId);drag(e)}}
+$('zoom').onpointermove=e=>{if($('zoom').hasPointerCapture(e.pointerId))drag(e)}
+addEventListener('keydown',e=>{
+ if(step==='check'||e.target.matches('input')||!['ArrowLeft','ArrowRight'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey)return
+ e.preventDefault();show(frame+(e.key==='ArrowRight'?1:-1))
+})
+let old={}
+try{old=JSON.parse(sessionStorage[store]??'{}')}catch{}
+if(old.look){({kick,circle,ballFrame,look}=old);if(circle&&!Object.values(circle).every(Number.isFinite))circle=null}
+if(old.step==='check'&&(!circle||ballFrame===null))old.step='ball'
+go(old.step??'kick',old.frame??0)
+// The Back button may bring back a kick that has moved on.
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+</script></html>

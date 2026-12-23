@@ -31,7 +31,7 @@ li.past{color:var(--ink)}li.past::after{content:"Done"}
 @keyframes beat{50%{opacity:.4}}
 .wait{padding:22px 20px;display:flex;flex-wrap:wrap;gap:10px 40px;align-items:center}.wait p{max-width:560px}
 #clock{font:800 clamp(36px,6vw,72px)/1 var(--display);letter-spacing:-.04em;margin:0}
-#stopped{padding:24px 20px;max-width:800px}#message{font-size:20px;line-height:1.4}
+#stopped{padding:24px 20px;max-width:800px}#stopped .go{display:inline-block;background:var(--ink);color:#fff;padding:16px 24px;font:600 15px var(--mono);text-decoration:none}#stopped .go:hover{background:var(--green)}#message{font-size:20px;line-height:1.4}
 @media(max-width:700px){.split{grid-template-columns:1fr}.split>*+*{border-left:0;border-top:1px solid var(--ink)}
 .split>form{order:-1}.split>*:nth-child(1){border-top:1px solid var(--ink)}.split>form{border-top:0!important}
 #earlier li{grid-template-columns:1fr auto}#earlier span:nth-child(2){order:3}}
@@ -68,7 +68,7 @@ li.past{color:var(--ink)}li.past::after{content:"Done"}
 <ol><li id="ball">Finding the ball and when it moves</li><li id="pose">Tracking your legs</li><li id="render">Drawing the replay</li></ol>
 <div class="wait"><p id="clock"></p><p id="intro">This usually takes 2 to 3 minutes. The replay opens here when it is ready. You can reload or close this page, but keep StrikeLab running.</p></div>
 <p id="lost" class="problem" role="alert" style="padding:0 20px"></p></div>
-<div id="stopped" hidden role="alert"><p id="message"></p><p id="advice"></p><p><a href="/">Try another video</a></p>
+<div id="stopped" hidden role="alert"><p id="message"></p><p id="advice"></p><p id="again" class="problem"></p><p id="byhand" hidden><a class="go" href="manual/">Choose the kick yourself →</a></p><p><a href="/">Try another video</a></p>
 <details id="more"><summary>Technical details</summary><p id="detail"></p></details></div>
 </main></div>
 <script>
@@ -118,9 +118,9 @@ async function follow(){
  document.title='StrikeLab · '+job.name
  const working=job.status==='working', stages=['ball','pose','render'], now=stages.indexOf(job.stage)
  $('progress').hidden=!working;$('stopped').hidden=working
- if(!working){$('message').textContent=job.message;$('advice').textContent=job.next??'';$('detail').textContent=job.detail??'';$('more').hidden=!job.detail;return}
+ if(!working){$('message').textContent=job.message;$('advice').textContent=job.next??'';$('again').textContent=job.problem??'';$('byhand').hidden=job.status!=='declined';$('detail').textContent=job.detail??'';$('more').hidden=!job.detail;return}
  stages.forEach((s,i)=>$(s).className=i<now?'past':i===now?'now':'')
- $('ball').textContent=job.frame===undefined?'Finding the ball and when it moves':'Checking the ball again with your frame, '+job.frame
+ $('ball').textContent=job.hand?'Checking the video with your choices':job.frame===undefined?'Finding the ball and when it moves':'Checking the ball again with your frame, '+job.frame
  $('pose').textContent='Tracking your legs'+(job.frames?' in '+job.frames+' frames':'')
  const s=Math.max(0,Math.floor(job.seconds))
  $('clock').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0')
