@@ -347,7 +347,9 @@ def serve(folder=FOLDER, port=PORT, public=None, minutes=0):
         def page(self, file=UI):
             text = file.read_text().replace("/*STYLE*/", STYLE).replace("<!--NOTE-->", note())
             if public:
-                text = text.replace("on this computer", "your private space")
+                text = (text.replace("on this computer", "your private space")
+                        .replace("1 to 2 minutes", "2 to 3 minutes")
+                        .replace("but keep StrikeLab open", "but keep its address"))
             self.reply(200, text.encode(), TYPES[".html"])
 
         def move(self, place):
