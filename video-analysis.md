@@ -58,7 +58,7 @@ The [Session 01 pose pilot](benchmarks/pose.md) found continuous pose returns ne
 
 ### Kick 04 ankle annotation
 
-The [local reviewer](README.md#local-ankle-review) uses only unmarked stills and a slow animation for continuity. It preserves the template frame, PTS, time base and crop metadata. For either axis, a crop pixel center maps to `origin + (pixel + 0.5) / zoom - 0.5`. Uncertainty is a radius in original pixels. Unresolvable ankles keep their state with blank measurements and a side-specific note.
+The [local reviewer](DEVELOPING.md#local-ankle-review) uses only unmarked stills and a slow animation for continuity. It preserves the template frame, PTS, time base and crop metadata. For either axis, a crop pixel center maps to `origin + (pixel + 0.5) / zoom - 0.5`. Uncertainty is a radius in original pixels. Unresolvable ankles keep their state with blank measurements and a side-specific note.
 
 The ten frames were selected after inspecting results. Record each reviewer’s prior exposure. These labels can clarify individual examples, but this sample cannot establish an overall error rate.
 
@@ -68,11 +68,11 @@ On six deliberately selected challenging Kick 04 stills, the median right ankle 
 
 ### Independent Session 01 packet handling
 
-The [separate review packets](README.md#separate-ankle-review-packets) isolate browser drafts and CSV exports by kick. Record exposure independently for each packet. Keep original timestamps and all selected frames, including obscured ankles. Freeze human responses before inspecting pose output.
+The [separate review packets](DEVELOPING.md#separate-ankle-review-packets) isolate browser drafts and CSV exports by kick. Record exposure independently for each packet. Keep original timestamps and all selected frames, including obscured ankles. Freeze human responses before inspecting pose output.
 
 ### RTMPose replay prototype
 
-The [replay command](README.md#make-a-replay-from-the-terminal) uses RTMPose-m with Halpe26 keypoints and a YOLOX-m person detector. MediaPipe Heavy VIDEO remains for comparison only. On the 13 Session 01 kicks, with the same tracking rules, the two models compared as follows.
+The [replay command](DEVELOPING.md#make-a-replay-from-the-terminal) uses RTMPose-m with Halpe26 keypoints and a YOLOX-m person detector. MediaPipe Heavy VIDEO remains for comparison only. On the 13 Session 01 kicks, with the same tracking rules, the two models compared as follows.
 
 | Session 01 development data | Heavy VIDEO | RTMPose |
 | --- | ---: | ---: |
@@ -100,5 +100,25 @@ The replay command ran once on each of the 17 Session 02 recordings, with no tun
 - **The ball detector is the bottleneck.** It accepted only 2 of 12 shots without help. There were no input or runtime errors.
 - **No false triggers appeared, but five clips are too few to estimate a rate.** The detector also refuses most real shots, so its caution may explain part of this result. The four clips also differ from the shots in frame rate.
 - **Timing is not scored.** Session 02 has no independent movement labels yet. A [single-reviewer process and scoring plan](benchmarks/onset-review.md) is ready. A replay means the detector accepted a frame, not that the frame is right.
-- **Uncertain shots can be recovered by hand.** The [review page](README.md#when-strikelab-is-unsure) covers the seven uncertain shots. The [local browser page](README.md#make-a-replay-in-the-browser) runs the same command, so its limits are the same.
-- **Shots with no frame can be made by hand.** When StrikeLab finds nothing, the browser page lets the user [choose the kick frame and circle the ball](README.md#choose-the-kick-yourself). IMG_2845 and IMG_2850 were made this way from scripted choices. This is not detection: nothing checks that the chosen moment is a kick, and it has not been tested with a second person near the ball.
+- **Uncertain shots can be recovered by hand.** The [review page](DEVELOPING.md#when-strikelab-is-unsure) covers the seven uncertain shots. The [local browser page](DEVELOPING.md#make-a-replay-in-the-browser) runs the same command, so its limits are the same.
+- **Shots with no frame can be made by hand.** When StrikeLab finds nothing, the browser page lets the user [choose the kick frame and circle the ball](DEVELOPING.md#choose-the-kick-yourself). IMG_2845 and IMG_2850 were made this way from scripted choices. This is not detection: nothing checks that the chosen moment is a kick, and it has not been tested with a second person near the ball.
+
+### Ball launch and standing foot
+
+Checked December 31, 2026 on 25 replays: 11 automatic and one assisted from Session 01, and 13 from Session 02 made at the locked reviewer frames. These are the developer's own checks by eye. No radar, tape measure, coach or independent reviewer was involved.
+
+| | Replays |
+| --- | ---: |
+| Launch angle and speed given | 17 |
+| Standing foot also given | 16 |
+| Refused, ball leaves at an angle to the camera | 5 |
+| Refused, ball not followed | 3 |
+| Tip shown | 2 |
+
+- **Tracking.** The limits were set on 20 replays and then fixed. The last five (IMG_2850 to IMG_2853 and one 120 FPS clip) were run afterwards. Every accepted path followed the ball. Before the check that a path must lead back to the resting ball, IMG_2808 followed a shin.
+- **View.** The ball's direction came out at 56° to 84° for views from behind, and 32° or less for side views.
+- **Sensitivity.** Moving the chosen frame by one, the ball center by 15% of its radius or its size by 10% changed Session 01 side views by at most 0.3°, 2.1 km/h and 0.11 ball widths. On IMG_2797 and IMG_2802 some of these changes led to a refusal instead. Making IMG_2802 from the source instead of from its saved replay moved the angle by one degree.
+- **Standing foot.** In all 16 replays the heel and toe marks sat on the visible shoe, or where the hidden shoe had to be.
+- **No link to ball height.** Across the 16 kicks, foot position and launch angle had a correlation of 0.09. The kicks differ in player, ball and camera, so this rules nothing out, but it is why the tip promises nothing about height.
+- **What the tip rests on.** [Ou, Lei and Cheng](https://pubmed.ncbi.nlm.nih.gov/35300563/) had ten players use nine standing-foot spots and expected the best speed and accuracy next to or slightly ahead of the ball. Only the abstract was read. [Petrone and colleagues](https://ojs.ub.uni-konstanz.de/cpa/article/view/220/180) found the forward position differed between high and low targets for two of four players.
+- **Next check.** Have independent reviewers mark heel and toe before seeing these results, and film a few kicks past a speed radar.

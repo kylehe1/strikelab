@@ -1,6 +1,6 @@
 # Session 01 reproduction
 
-Run from the repository root after [local setup](../README.md).
+Run from the repository root after [local setup](../DEVELOPING.md#local-setup).
 
 ```sh
 uv run --locked python -m benchmarks.verify
@@ -146,7 +146,7 @@ Session 02 has one reviewer, not two. The [review and scoring plan](onset-review
 
 ## Conservative preparation
 
-Run [the preparation CLI](../README.md#prepare-video-conservatively-milestone-15) with unedited iPhone originals. Use only material whose presentation timeline reflects capture time. Durations use rational PTS differences. The tool abstains below 50 average fps because Session 01's previous 30 fps exports were slowed. It cannot reliably infer capture timing from an arbitrary retimed high-rate export.
+Run [the preparation CLI](../DEVELOPING.md#prepare-video-conservatively-milestone-15) with unedited iPhone originals. Use only material whose presentation timeline reflects capture time. Durations use rational PTS differences. The tool abstains below 50 average fps because Session 01's previous 30 fps exports were slowed. It cannot reliably infer capture timing from an arbitrary retimed high-rate export.
 
 ### Selection and safeguards
 
