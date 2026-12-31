@@ -1,0 +1,13 @@
+{
+  "name": "strikelab-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "style": "cp ../src/strikelab/style.css public/style.css",
+    "engine": "node --env-file=.env.local engine.js",
+    "release": "npm run style && vercel deploy --prod"
+  },
+  "dependencies": {
+    "@vercel/sandbox": "^5.4.1"
+  }
+}

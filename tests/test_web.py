@@ -241,3 +241,19 @@ def test_compare_and_delete(site):
     assert site.ask("POST", path)[0] == 200 and not (site.folder/runs[0]).exists()
     assert site.ask("POST", path)[0] == 404
     assert site.ask("GET", "/runs")[1] == dict(busy=None, runs=[])
+
+
+def test_a_visitors_space_answers_only_to_its_own_address(clip, tmp_path):
+    host = "space.example"
+    with web.serve(tmp_path/"web", 0, host, 30) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        visitor = Site(server, clip[0].read_bytes())
+        status, page, _ = visitor.ask("GET", "/", Host=host)
+        assert status == 200
+        assert b"closes in about 30 minutes" in page and b"your private space" in page
+        assert visitor.ask("GET", "/")[0] == 403
+        for origin, expected in ((f"http://{host}", 403), ("https://other", 403),
+                                 (f"https://{host}", 400)):
+            assert visitor.ask("POST", "/runs?name=a.mp4&foot=left", b"x", Host=host,
+                               Origin=origin)[0] == expected
+        server.shutdown()

@@ -68,7 +68,7 @@ async function pump(){
   while(step!=='check'&&drawn!==frame){const i=frame;await fetchFrame(i);if(i===frame||dragging){paint(i)}}
   $('problem').textContent=''
   for(const i of [frame+1,frame-1])if(step!=='check'&&drawn===frame&&i>=0&&i<=limit())await fetchFrame(i)
- }catch{$('problem').textContent='This frame could not be loaded. Check that StrikeLab is still running, then step again.';drawn=null;loading=false;return refresh()}
+ }catch{$('problem').textContent='This frame could not be loaded. StrikeLab may have closed. If not, step again.';drawn=null;loading=false;return refresh()}
  loading=false
  if(step!=='check'&&drawn!==frame)pump()
 }
@@ -127,7 +127,7 @@ async function review(){
  $('afternote').textContent='Frame '+kick+'. The first frame where you saw it move. This becomes time zero.'
  try{const a=await fetchFrame(ballFrame), b=await fetchFrame(kick);if(step!=='check')return
   closeup($('before'),a,circle,wide());closeup($('after'),b,circle,wide());$('make').disabled=false
- }catch{$('problem').textContent='The pictures could not be loaded. Check that StrikeLab is still running, then reload.'}
+ }catch{$('problem').textContent='The pictures could not be loaded. StrikeLab may have closed. If not, reload.'}
 }
 $('confirm').onclick=()=>{
  if(step==='kick'){kick=frame;if(ballFrame>=kick)ballFrame=null
@@ -144,7 +144,7 @@ $('make').onclick=async()=>{
   const answer=await reply.json()
   if(reply.ok||answer.run===data.key)return location.replace('../')
   $('problem').textContent=answer.error
- }catch{$('problem').textContent='StrikeLab is not answering. Check that it is still running, then try again.'}
+ }catch{$('problem').textContent='StrikeLab is not answering. It may have closed.'}
  $('make').disabled=false
 }
 for(const b of document.querySelectorAll('[data-by]'))b.onclick=()=>{const by=b.dataset.by;show(frame+(by.endsWith('second')?(by[0]==='-'?-second:second):Number(by)))}

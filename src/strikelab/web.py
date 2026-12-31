@@ -312,8 +312,18 @@ class Runs:
                 return
 
 
-def serve(folder=FOLDER, port=PORT):
+def serve(folder=FOLDER, port=PORT, public=None, minutes=0):
+    """Serve this computer only, or one visitor's temporary space at the address `public`."""
     runs = Runs(folder)
+    ends = time.monotonic()+60*minutes
+
+    def note(save=""):
+        if not public:
+            return ""
+        left = max(0, round((ends-time.monotonic())/60))
+        return (f'<p class="note" style="padding:12px 20px;margin:0;background:#1f6b3a;color:#fff">'
+                f'This private space closes in about {left} minutes and everything in it is erased. '
+                f'{save or "Save the replays you want to keep before then."}</p>\n')
 
     class Handler(BaseHTTPRequestHandler):
         def begin(self, status, mime, length, **extra):
@@ -335,7 +345,10 @@ def serve(folder=FOLDER, port=PORT):
             self.wfile.write(data)
 
         def page(self, file=UI):
-            self.reply(200, file.read_text().replace("/*STYLE*/", STYLE).encode(), TYPES[".html"])
+            text = file.read_text().replace("/*STYLE*/", STYLE).replace("<!--NOTE-->", note())
+            if public:
+                text = text.replace("on this computer", "your private space")
+            self.reply(200, text.encode(), TYPES[".html"])
 
         def move(self, place):
             self.send_response(303)
@@ -367,7 +380,7 @@ def serve(folder=FOLDER, port=PORT):
             pass
 
         def allowed(self):
-            return self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}"
+            return self.headers.get("Host") == (public or f"127.0.0.1:{self.server.server_port}")
 
         def handle_one_request(self):
             with suppress(BrokenPipeError, ConnectionResetError):  # The page moved on.
@@ -424,6 +437,9 @@ def serve(folder=FOLDER, port=PORT):
             if name:
                 return self.file(folder/name)
             page = (folder/"index.html").read_text().replace("<h1>", HOME+"<h1>", 1)
+            if kind == "replay":
+                save = '<a href="replay.mp4" download style="color:inherit">Save this replay</a>'
+                page = page.replace("<main>", note(save)+"<main>", 1)
             self.reply(200, page.encode(), TYPES[".html"])
 
         def do_POST(self):
@@ -440,7 +456,7 @@ def serve(folder=FOLDER, port=PORT):
 
             try:
                 if (not self.allowed()
-                        or self.headers.get("Origin") != "http://"+self.headers["Host"]):
+                        or self.headers.get("Origin") != ("https://" if public else "http://")+self.headers["Host"]):
                     return self.send_error(403)
                 url = urlsplit(self.path)
                 if url.path == "/runs":
@@ -475,7 +491,7 @@ def serve(folder=FOLDER, port=PORT):
                     raise
                 self.reply(500, dict(error="Cannot save the video. Check disk space and permissions."))
 
-    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    server = ThreadingHTTPServer(("0.0.0.0" if public else "127.0.0.1", port), Handler)
     server.runs = runs
     return server
 
@@ -483,9 +499,11 @@ def serve(folder=FOLDER, port=PORT):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="strikelab.web", description=__doc__)
     parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument("--public", metavar="HOST", help="address of a visitor's temporary space")
+    parser.add_argument("--minutes", type=int, default=0, help="how long that space stays open")
     args = parser.parse_args(argv)
     try:
-        server = serve(port=args.port)
+        server = serve(port=args.port, public=args.public, minutes=args.minutes)
     except OSError as exc:
         parser.exit(1, f"Cannot open port {args.port}: {exc.strerror}. StrikeLab may already be "
                        f"running at http://127.0.0.1:{args.port}/\n")
@@ -496,7 +514,8 @@ def main(argv=None):
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"StrikeLab · {url} · Ctrl+C to stop", flush=True)
         try:
-            webbrowser.open(url)
+            if not args.public:
+                webbrowser.open(url)
             server.serve_forever()
         except KeyboardInterrupt:
             print("Stopping", flush=True)

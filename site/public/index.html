@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>StrikeLab · See your kick in slow motion</title>
+<meta name="description" content="Turn a phone video of your soccer kick into a slow-motion replay that shows what your body and the ball did.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9'><path fill='%231f6b3a' d='M0 0h9v9H0z'/><circle cx='4.5' cy='4.5' r='2.5' fill='white'/></svg>">
+<link rel="stylesheet" href="style.css">
+<style>
+.band h1{font-size:clamp(34px,5.4vw,80px)}
+.split{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--ink)}
+.split>*{padding:28px 20px}.split>*+*{border-left:1px solid var(--ink)}
+.lead{font-size:20px;line-height:1.35;margin-top:0;max-width:560px}
+.split .go{width:100%}.split label{display:flex;gap:12px;align-items:flex-start;margin:20px 0;cursor:pointer}
+.split input{width:20px;height:20px;flex:none;margin-top:2px}
+.three{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--ink)}
+.three section{padding:24px 20px}.three section+section{border-left:1px solid var(--ink)}
+section h2{margin-bottom:12px}li{margin:6px 0}ul{padding-left:20px}
+@media(max-width:700px){.split,.three{grid-template-columns:1fr}.split>*+*,.three section+section{border-left:0;border-top:1px solid var(--ink)}}
+</style>
+<div class="sheet">
+<header class="top"><span class="brand">strikelab</span><span class="m">Soccer kick replay / early version</span><span class="lines"></span></header>
+<main>
+<div class="band"><h1>See your kick in slow motion</h1></div>
+<div class="split">
+<div><p class="lead">Add a phone video of one soccer kick. StrikeLab plays it back slowly with your legs, your kicking foot's path and the ball drawn on top.</p>
+<p>Filmed from the side, it also estimates how steeply the ball took off, how fast it went and where your standing foot landed. You can compare two kicks side by side.</p></div>
+<div><h2>Try it with your own kick</h2>
+<label><input type="checkbox" id="agree"><span>The people in my videos agreed to this, or a parent did if they are under 18.</span></label>
+<button class="go" id="go" disabled>Start StrikeLab →</button>
+<p id="says" role="status"></p><p id="problem" class="problem" role="alert"></p>
+<p class="k">Free, with no account. You get a private space for 30 minutes.</p></div>
+</div>
+<div class="three">
+<section><h2>How to film</h2><ul>
+<li>Use an iPhone on its side, in 1080p. Slow motion at 240 frames per second works best.</li>
+<li>Keep the phone still, straight to the side of the ball.</li>
+<li>Show your whole body, with plenty of room in front of the ball.</li>
+<li>Leave the ball still for a few seconds, then kick once.</li></ul></section>
+<section><h2>Your video</h2><ul>
+<li>It goes to a temporary computer at Vercel, the company that hosts this site, that only your browser gets the address of.</li>
+<li>After 30 minutes that computer is erased, with your video and replays. You can also delete them sooner.</li>
+<li>Don't share the address of your space. Anyone who has it can see your kicks.</li></ul></section>
+<section><h2>What to expect</h2><ul>
+<li>The numbers are estimates. Nobody has checked them against a speed radar or a tape measure.</li>
+<li>The drawn legs are sometimes wrong. Dashed grey lines mean StrikeLab isn't sure.</li>
+<li>Only MOV videos from an iPhone work for now.</li></ul></section>
+</div>
+</main></div>
+<script>
+const $=id=>document.getElementById(id)
+let space=null
+try{space=JSON.parse(localStorage.space)}catch{}
+// A visitor with an open space goes back to it instead of using up another.
+const open=()=>space&&space.ends>Date.now()+60000
+const ready=()=>{$('go').disabled=!$('agree').checked;$('go').textContent=open()?'Go back to your kicks →':'Start StrikeLab →'}
+$('agree').onchange=ready
+$('go').onclick=async()=>{
+ if(open())return location.href=space.url
+ $('go').disabled=$('agree').disabled=true;$('problem').textContent='';$('says').textContent='Opening your private space. This takes a few seconds.'
+ try{
+  const reply=await fetch('/api/start',{method:'POST'}), answer=await reply.json()
+  if(!reply.ok)throw answer.error
+  try{localStorage.space=JSON.stringify(answer)}catch{}
+  location.href=answer.url
+ }catch(error){
+  $('says').textContent='';$('problem').textContent=typeof error==='string'?error:'StrikeLab could not be reached. Check your connection and try again.'
+  $('agree').disabled=false;ready()
+ }
+}
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+ready()
+</script></html>

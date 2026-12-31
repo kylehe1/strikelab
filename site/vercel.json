@@ -1,0 +1,1 @@
+{ "functions": { "api/start.js": { "maxDuration": 60 } } }
