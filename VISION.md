@@ -17,4 +17,4 @@ A website where any player can upload a kick, understand what happened, make one
 
 ## Where it stands
 
-It makes replays on one computer today. Tips and the public website come later, once the measurements have earned trust. The steps are in [ROADMAP.md](ROADMAP.md).
+An early version is online at [strikelab-jet.vercel.app](https://strikelab-jet.vercel.app), and it also runs on a Mac. It makes replays, gives rough measurements and has one early tip. The measurements still have to earn trust, and more tips wait for that. The steps are in [ROADMAP.md](ROADMAP.md).

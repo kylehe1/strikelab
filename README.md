@@ -2,6 +2,8 @@
 
 StrikeLab turns a phone video of your soccer kick into a slow-motion replay that shows what your body and the ball did.
 
+**Try it at [strikelab-jet.vercel.app](https://strikelab-jet.vercel.app).** It is free and needs no account.
+
 ## What you get
 
 - **A slow-motion replay.** Your original video plays beside a copy with your legs, your kicking foot's path and the ball drawn on top. You can jump to each part of the kick, from the run-up to the landing, or go through it picture by picture.
@@ -27,13 +29,19 @@ StrikeLab is an early version.
 - The one suggestion it gives comes from a small published study of ten players. No coach has reviewed it.
 - Sometimes it can't tell when the ball moved. It then asks you to point it out.
 
-## Your videos stay with you
+## What happens to your videos
 
-StrikeLab runs on your own computer, and your videos are never uploaded anywhere. You can delete a kick from the page at any time. Your original video is not touched.
+**On the website,** you get a private space on a temporary computer at Vercel, the company that hosts the site. It closes after 30 minutes and is erased, with your video and your replays, so save the ones you want to keep. Don't share the address of your space, because anyone who has it can see your kicks. Only add videos of people who agreed to it.
 
-## Opening StrikeLab
+**On your own Mac,** your videos never leave your computer.
 
-On a Mac, double-click **StrikeLab.command** in this folder. The first time, it sets itself up, which needs an internet connection and takes a few minutes. If something is missing, it tells you what to do. Then StrikeLab opens in your browser. Keep the small text window open while you use it.
+Either way, you can delete a kick from the page at any time, and your original video is not touched.
+
+The website has a limited amount of free computer time each month, enough for about 50 kicks. When it runs out, the site says so.
+
+## Using it on your own Mac
+
+Kicks stay saved here until you delete them. On a Mac, double-click **StrikeLab.command** in this folder. The first time, it sets itself up, which needs an internet connection and takes a few minutes. If something is missing, it tells you what to do. Then StrikeLab opens in your browser. Keep the small text window open while you use it.
 
 ## More
 

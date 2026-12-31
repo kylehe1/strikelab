@@ -67,6 +67,30 @@ This is offered only when StrikeLab finds no frame in a video it can read. It ne
 - **Cancel** leaves the kick as it was. Nothing is made until the last step.
 - It has not been tested with another person near the ball. Check in the replay that the legs drawn are the kicker's.
 
+## The public website
+
+[strikelab-jet.vercel.app](https://strikelab-jet.vercel.app) is the `site/` folder on Vercel. Its front page calls `site/api/start.js`, which opens a [Vercel Sandbox](https://vercel.com/docs/sandbox) for that visitor from a saved snapshot and runs `strikelab.web --public` in it. The browser then talks to the sandbox directly. The sandbox has no outgoing internet access, is not persistent, and stops after 30 minutes.
+
+After changing the front page or the starter, run this in `site/`:
+
+```sh
+npm install
+npm run release
+```
+
+After changing anything in `src/` or `experiments/rtm/`, commit first, because only committed files are used. Then build a new snapshot, give its ID to the site, and release:
+
+```sh
+vercel env pull .env.local
+npm run engine
+vercel env update STRIKELAB_SNAPSHOT production
+npm run release
+```
+
+- A 240 FPS kick took 99 to 140 seconds and about 6 minutes of processor time on 4 vCPUs. The free Hobby plan includes 5 hours a month and 10 sandboxes at once, then refuses new ones without charging.
+- `shortcut`: nothing limits how many spaces one person can open. Add a Vercel Firewall rate limit on `/api/start` if someone uses up the month.
+- Only made-up clips were used to test it, in BT.709 H.264 and HLG HEVC. No real footage was uploaded.
+
 ## Make a replay from the terminal
 
 One command turns an untrimmed kick recording into an 8× slow-motion **Original | Overlay** replay with both legs, a kicking-foot trail, the ball, approximate phases and the first visible ball movement. This is a prototype. Its tracking has not been validated.
