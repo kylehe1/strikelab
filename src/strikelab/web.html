@@ -20,8 +20,9 @@ input::file-selector-button{margin-right:14px}
 progress{width:100%;accent-color:var(--green)}form .go{width:100%}
 .note{padding:12px 20px;margin:0;background:var(--green);color:#fff;border-bottom:1px solid var(--ink)}.note a{color:#fff}
 #past{padding:24px 20px}#earlier{list-style:none;padding:0;margin:14px 0 0;border-top:1px solid var(--ink)}
-#earlier li{display:grid;grid-template-columns:2fr 1fr 1fr;gap:16px;padding:11px 0;border-bottom:1px dashed var(--soft)}
-#earlier a{overflow-wrap:anywhere;font-weight:600}#earlier span{font:13px/1.8 var(--mono)}#earlier span:last-child{text-align:right}
+#earlier li{display:grid;grid-template-columns:2fr 1fr 1fr auto auto;gap:16px;align-items:center;padding:11px 0;border-bottom:1px dashed var(--soft)}
+#earlier a{overflow-wrap:anywhere;font-weight:600}#earlier span{font:13px/1.8 var(--mono)}#earlier button{padding:6px 10px;font-size:12px}#earlier label{font:13px var(--mono)}#earlier .none{visibility:hidden}
+#past nav{justify-content:space-between}
 ol{list-style:none;padding:0;margin:0;counter-reset:n}
 ol li{counter-increment:n;padding:18px 20px;border-bottom:1px solid var(--ink);color:var(--muted);font-size:18px;display:flex;gap:18px;align-items:baseline}
 ol li::before{content:"0" counter(n);font:800 22px var(--display)}
@@ -34,7 +35,7 @@ li.past{color:var(--ink)}li.past::after{content:"Done"}
 #stopped{padding:24px 20px;max-width:800px}#stopped .go{display:inline-block;background:var(--ink);color:#fff;padding:16px 24px;font:600 15px var(--mono);text-decoration:none}#stopped .go:hover{background:var(--green)}#message{font-size:20px;line-height:1.4}
 @media(max-width:700px){.split{grid-template-columns:1fr}.split>*+*{border-left:0;border-top:1px solid var(--ink)}
 .split>form{order:-1}.split>*:nth-child(1){border-top:1px solid var(--ink)}.split>form{border-top:0!important}
-#earlier li{grid-template-columns:1fr auto}#earlier span:nth-child(2){order:3}}
+#earlier li{grid-template-columns:1fr 1fr}#earlier a{grid-column:1/-1}}
 </style>
 <div class="sheet">
 <header class="top"><a class="brand" href="/">strikelab</a><span class="m">Kick replay / on this computer</span><span class="lines"></span></header>
@@ -42,11 +43,11 @@ li.past{color:var(--ink)}li.past::after{content:"Done"}
 <div class="band"><h1>See your kick in slow motion</h1></div>
 <p id="working" class="note" hidden>StrikeLab is working on a kick. <a>See its progress</a></p>
 <div class="split">
-<div><p class="lead">Your original video, beside a version with your legs, kicking foot and ball marked.</p>
+<div><p class="lead">Your original video, beside a version with your legs, kicking foot and ball marked. Filmed from the side, you also get the ball's speed and launch angle, and where your standing foot landed.</p>
 <ul class="needs" id="needs">
 <li><b>File</b><span>An original MOV, 1920 × 1080, filmed in landscape</span></li>
 <li><b>Kick</b><span>One kick per video</span></li>
-<li><b>Camera</b><span>Kept still, with your whole body in view</span></li>
+<li><b>Camera</b><span>Kept still, straight to the side, with your whole body in view and plenty of room in front of the ball</span></li>
 <li><b>Ball</b><span>Visible and still for a few seconds before the kick</span></li></ul>
 <p class="k">This is a prototype, and its tracking has not been validated.</p></div>
 <form id="form">
@@ -59,14 +60,14 @@ li.past{color:var(--ink)}li.past::after{content:"Done"}
 <p id="copying" hidden>Copying the video <progress max="1" value="0"></progress></p>
 <p id="problem" class="problem" role="alert"></p>
 </form></div>
-<section id="past" hidden><h2>Earlier kicks</h2><ul id="earlier"></ul></section>
+<section id="past" hidden><nav><h2>Earlier kicks</h2><button class="go" id="both" disabled>Tick two kicks to compare</button></nav><p id="trouble" class="problem" role="alert"></p><ul id="earlier"></ul></section>
 </main>
 <main id="run" hidden>
-<div class="band"><p class="home"><a href="/">← Another kick</a></p>
+<div class="band"><p class="home"><a href="/">← All kicks</a></p>
 <h1 id="title"></h1></div>
 <div id="progress">
 <ol><li id="ball">Finding the ball and when it moves</li><li id="pose">Tracking your legs</li><li id="render">Drawing the replay</li></ol>
-<div class="wait"><p id="clock"></p><p id="intro">This usually takes 2 to 3 minutes. The replay opens here when it is ready. You can reload or close this page, but keep StrikeLab running.</p></div>
+<div class="wait"><p id="clock"></p><p id="intro">This usually takes 1 to 2 minutes. The replay opens here when it is ready. You can reload or close this page, but keep StrikeLab running.</p></div>
 <p id="lost" class="problem" role="alert" style="padding:0 20px"></p></div>
 <div id="stopped" hidden role="alert"><p id="message"></p><p id="advice"></p><p id="again" class="problem"></p><p id="byhand" hidden><a class="go" href="manual/">Choose the kick yourself →</a></p><p><a href="/">Try another video</a></p>
 <details id="more"><summary>Technical details</summary><p id="detail"></p></details></div>
@@ -84,8 +85,28 @@ async function home(){
   const row=document.createElement('li'), link=document.createElement('a'), when=document.createElement('span'), note=document.createElement('span')
   link.href='/runs/'+job.id+'/';link.textContent=job.name;note.textContent=NAMES[job.status]
   when.textContent=new Date(job.started*1000).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
-  row.append(link,when,note);return row
+  const pick=document.createElement('label'), box=document.createElement('input'), gone=document.createElement('button')
+  box.type='checkbox';box.value=job.id;box.onchange=picked;box.disabled=job.status!=='done'
+  pick.append(box,' Compare');pick.className=box.disabled?'none':''
+  gone.textContent='Delete';gone.setAttribute('aria-label','Delete '+job.name);gone.disabled=busy===job.id;gone.onclick=()=>remove(job)
+  row.append(link,when,note,pick,gone);return row
  }))
+ picked()
+}
+const ticked=()=>[...document.querySelectorAll('#earlier input:checked')].map(box=>box.value)
+function picked(){
+ const n=ticked().length
+ $('both').disabled=n!==2;$('both').textContent=n===2?'Compare these two →':n>2?'Tick only two':'Tick two kicks to compare'
+}
+$('both').onclick=()=>{const [a,b]=ticked();location='/compare?'+new URLSearchParams({a,b})}
+async function remove(job){
+ if(!confirm('Delete '+job.name+'? This removes the replay and StrikeLab\'s copy of the video. Your own original is not touched.'))return
+ $('trouble').textContent=''
+ try{
+  const reply=await fetch('/runs/'+job.id+'/delete',{method:'POST'})
+  if(!reply.ok)$('trouble').textContent=(await reply.json()).error
+ }catch{$('trouble').textContent='StrikeLab is not answering. Check that it is still running, then try again.'}
+ home()
 }
 $('form').onsubmit=e=>{
  e.preventDefault()

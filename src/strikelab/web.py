@@ -25,6 +25,7 @@ from .track import SIDES
 FOLDER = Path("outputs/web")
 PORT = 8771
 UI = Path(__file__).with_name("web.html")
+COMPARE = Path(__file__).with_name("compare.html")
 ENGINE = [sys.executable, "-m", "strikelab.replay"]
 LIMIT = 4*2**30
 SPARE = 2**30  # Room for review frames and the replay.
@@ -34,7 +35,7 @@ OTHERWISE = ("If you can see the kick, you can choose it yourself. Or try a vide
              "ball is visible, away from the edge, and still for a few seconds before the kick.")
 CLOSED = "StrikeLab was closed before this kick finished."
 # Inherits its color, so it also reads on replays saved with the earlier dark look.
-HOME = '<p class="home"><a href="/" style="color:inherit">← Another kick</a></p>\n'
+HOME = '<p class="home"><a href="/" style="color:inherit">← All kicks</a></p>\n'
 
 
 class Refused(Exception):
@@ -182,6 +183,19 @@ class Runs:
             raise
         return run
 
+    def delete(self, run):
+        """Remove StrikeLab's copy of the video and everything made from it."""
+        self.claim(run)  # Never under the feet of a running engine.
+        try:
+            self.read(run)
+            folder = self.folder/run
+            with self.viewing:
+                if self.film is not None and self.film.path.is_relative_to(folder):
+                    self.shut()
+                shutil.rmtree(folder)
+        finally:
+            self.release()
+
     def choose(self, run, frame):
         self.claim(run)
         try:
@@ -320,8 +334,8 @@ def serve(folder=FOLDER, port=PORT):
             self.begin(status, mime, len(data))
             self.wfile.write(data)
 
-        def page(self):
-            self.reply(200, UI.read_text().replace("/*STYLE*/", STYLE).encode(), TYPES[".html"])
+        def page(self, file=UI):
+            self.reply(200, file.read_text().replace("/*STYLE*/", STYLE).encode(), TYPES[".html"])
 
         def move(self, place):
             self.send_response(303)
@@ -372,6 +386,8 @@ def serve(folder=FOLDER, port=PORT):
         def get(self, path):
             if path == "/":
                 return self.page()
+            if path == "/compare":
+                return self.page(COMPARE)
             if path == "/runs":
                 return self.reply(200, dict(busy=runs.busy, runs=runs.list()))
             match = re.fullmatch(r"/runs/(\d{8}-\d{6}-[0-9a-f]{6})(/.*)", path)
@@ -431,9 +447,12 @@ def serve(folder=FOLDER, port=PORT):
                     asked = parse_qs(url.query)
                     run = runs.add(asked.get("name", [""])[0], asked.get("foot", [""])[0], left, Body())
                     return self.reply(201, dict(run=run))
-                match = re.fullmatch(r"/runs/(\d{8}-\d{6}-[0-9a-f]{6})/(onset|manual)", url.path)
+                match = re.fullmatch(r"/runs/(\d{8}-\d{6}-[0-9a-f]{6})/(onset|manual|delete)", url.path)
                 if not match:
                     return self.send_error(404)
+                if match[2] == "delete":
+                    runs.delete(match[1])
+                    return self.reply(200, dict(deleted=match[1]))
                 if left > 1000:
                     raise Refused(400, "The page sent too much data.")
                 try:

@@ -104,8 +104,8 @@ def test_upload_to_replay(site):
     assert (run["kicking_foot"], run["onset"]["source"]) == ("left", "automatic")
     assert run["source_sha256"] == sha256(site.data).hexdigest()
     status, page, _ = site.ask("GET", base+"replay/")
-    assert status == 200 and b"Another kick" in page and b"replay.mp4" in page
-    assert b"Another kick" not in (folder/"replay/index.html").read_bytes()
+    assert status == 200 and b"All kicks" in page and b"replay.mp4" in page
+    assert b"All kicks" not in (folder/"replay/index.html").read_bytes()
     assert site.ask("GET", base+"review/")[0] == 303
     video = (folder/"replay/replay.mp4").read_bytes()
     for asked, status, expected in [("bytes=0-", 206, video), ("bytes=10-19", 206, video[10:20]),
@@ -223,3 +223,21 @@ def test_problems_say_what_happened_and_what_to_do(said, status, message):
 def test_pages_carry_their_own_style(site):
     page = site.ask("GET", "/")[1].decode()
     assert "--paper" in page and "/*STYLE*/" not in page and "http" not in page
+
+
+def test_compare_and_delete(site):
+    runs = [site.add()[1]["run"]]
+    site.settle(runs[0])
+    status, page, _ = site.ask("GET", "/compare?a=x&b=y")
+    assert status == 200 and b"--paper" in page and b"/*STYLE*/" not in page
+    data = json.loads(site.ask("GET", f"/runs/{runs[0]}/replay/run.json")[1])
+    assert set(data["measured"]) == {"launch", "plant"}
+    assert data["page"]["times"][data["page"]["onset"]] > 0
+    path = f"/runs/{runs[0]}/delete"
+    assert site.ask("POST", path, Origin="http://elsewhere")[0] == 403
+    site.server.runs.claim("other")
+    assert site.ask("POST", path)[0] == 409 and (site.folder/runs[0]).is_dir()
+    site.server.runs.release()
+    assert site.ask("POST", path)[0] == 200 and not (site.folder/runs[0]).exists()
+    assert site.ask("POST", path)[0] == 404
+    assert site.ask("GET", "/runs")[1] == dict(busy=None, runs=[])

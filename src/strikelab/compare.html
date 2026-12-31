@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>StrikeLab · Compare two kicks</title>
+<style>
+/*STYLE*/
+.pair{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--ink)}.pair>*+*{border-left:1px solid var(--ink)}
+.pair h2{padding:12px 20px;font-size:18px}.pair .m{padding:8px 20px;margin:0}
+/* Only the half with the drawn legs. The replay is 1920 x 760 and that half sits 92 rows down. */
+.crop{position:relative;aspect-ratio:16/9;overflow:hidden;background:var(--ink)}
+.crop video{position:absolute;width:200%;left:-100%;top:calc(-100% * 92 / 540)}
+.bar{padding:14px 20px;border-bottom:1px solid var(--ink)}#where{margin-left:auto;font:600 15px var(--mono)}
+#slide{display:block;width:calc(100% - 40px);margin:16px 20px 4px}
+#problem:empty{display:none}
+#numbers{padding:24px 20px}table{width:100%;border-collapse:collapse;margin:14px 0}
+th,td{text-align:left;padding:12px 12px 12px 0;border-bottom:1px solid var(--ink);vertical-align:top}thead th{font:12px var(--mono);text-transform:uppercase;color:var(--muted)}
+td{font:700 20px var(--display);letter-spacing:-.03em}td:last-child{font-family:inherit;font-weight:400;font-size:16px;letter-spacing:0}
+#numbers p{max-width:820px}#caution{border-left:7px solid var(--green);padding-left:16px}
+@media(max-width:700px){td{font-size:15px}}
+</style>
+<div class="sheet">
+<header class="top"><a class="brand" href="/">strikelab</a><span class="m">Two kicks / 8× slower</span><span class="lines"></span></header>
+<div class="band"><p class="home"><a href="/">← All kicks</a></p><h1>Compare two kicks</h1></div>
+<p id="problem" class="problem" role="alert" style="padding:0 20px"></p>
+<main id="main" hidden>
+<div class="pair"><section><h2></h2><div class="crop"><video muted playsinline preload="auto"></video></div><p class="m"></p></section>
+<section><h2></h2><div class="crop"><video muted playsinline preload="auto"></video></div><p class="m"></p></section></div>
+<input id="slide" type="range" step="any" aria-label="Moment of the kick">
+<nav class="bar" aria-label="Playback"><button class="go" id="play">Play both</button><button id="prev">← Step</button><button id="next">Step →</button><button id="zero">Ball starts moving</button>
+<output id="where" aria-live="off"></output></nav>
+<section id="numbers"><h2>What changed</h2>
+<table><thead><tr><th scope="col">Measurement</th><th scope="col">First kick</th><th scope="col">Second kick</th><th scope="col">Difference</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="caution" hidden></p>
+<p>Both videos line up at the first moment the ball moves. One pair of kicks cannot prove that a change helped, because every kick is a little different. Film a few of each before you decide.</p></section>
+</main></div>
+<script>
+const $=id=>document.getElementById(id), asked=new URLSearchParams(location.search)
+const videos=[...document.querySelectorAll('video')]
+// Seconds of slow-motion video. Zero is the first ball movement in both kicks.
+let kicks, now=0, low, high, step, playing=false, before
+const load=async id=>{
+ const [job,run]=await Promise.all(['state','replay/run.json'].map(async f=>{const r=await fetch('/runs/'+id+'/'+f);if(!r.ok)throw 0;return r.json()}))
+ return {id,name:job.name,date:job.started,foot:run.kicking_foot,...run.measured,...run.page}
+}
+const put=()=>{
+ videos.forEach((v,i)=>{
+  const {times,onset}=kicks[i], want=Math.max(0,Math.min(times.at(-1),times[onset]+now))+.009
+  // While playing, only correct a real drift. Seeking every frame would stutter.
+  if(!playing||Math.abs(v.currentTime-want)>.12)v.currentTime=want
+  const frame=Math.max(0,times.findLastIndex(t=>t<=want)), phase=kicks[i].spans.findLast(s=>s[1]<=frame)[0]
+  document.querySelectorAll('.pair .m')[i].textContent=phase||'Unassigned'
+ })
+ $('slide').value=now
+ $('where').textContent=(now>.0005?'+':'')+(now*125).toFixed(0)+' ms'
+}
+const stop=()=>{playing=false;videos.forEach(v=>v.pause());$('play').textContent='Play both'}
+const go=t=>{stop();now=Math.max(low,Math.min(high,t));put()}
+const tick=time=>{
+ if(!playing)return
+ now+=(time-(before??time))/1000;before=time
+ if(now>=high)return go(high)
+ put();requestAnimationFrame(tick)
+}
+$('play').onclick=()=>{
+ if(playing)return go(now)
+ if(now>=high-.01)now=low
+ put();playing=true;before=undefined;$('play').textContent='Pause'
+ videos.forEach(v=>v.play().catch(()=>{}));requestAnimationFrame(tick)
+}
+$('prev').onclick=()=>go(now-step);$('next').onclick=()=>go(now+step);$('zero').onclick=()=>go(0)
+$('slide').oninput=()=>go(Number($('slide').value))
+addEventListener('keydown',e=>{
+ if(!kicks||!['ArrowLeft','ArrowRight'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey)return
+ e.preventDefault();go(now+(e.key==='ArrowRight'?step:-step))
+})
+const side=cm=>Math.abs(cm)<=2?'Level':Math.abs(cm).toFixed(0)+' cm '+(cm>0?'ahead':'behind')
+// The last number is the smallest difference worth mentioning with one camera.
+const ROWS=[['Launch angle',k=>k.launch.degrees,n=>n.toFixed(0)+'°',n=>Math.abs(n).toFixed(0)+'° '+(n>0?'higher':'lower'),3],
+ ['Ball speed',k=>k.launch.kmh,n=>n.toFixed(0)+' km/h',n=>Math.abs(n).toFixed(0)+' km/h '+(n>0?'faster':'slower'),8],
+ ['Standing foot',k=>k.plant.cm,side,n=>Math.abs(n).toFixed(0)+' cm further '+(n>0?'forward':'back'),5]]
+function fill(){
+ for(const [title,get,show,tell,least] of ROWS){
+  const row=document.createElement('tr'), [a,b]=kicks.map(get), head=document.createElement('th')
+  head.scope='row';head.textContent=title;row.append(head)
+  const gap=b-a
+  for(const text of [a===undefined?'Not measured':show(a),b===undefined?'Not measured':show(b),
+   a===undefined||b===undefined?'Cannot compare':Math.abs(gap)<least?'Too close to call':'Second kick '+tell(gap)]){
+   const cell=document.createElement('td');cell.textContent=text;row.append(cell)}
+  $('rows').append(row)
+ }
+ const [a,b]=kicks, notes=[]
+ if(a.launch.turn!==undefined&&b.launch.turn!==undefined&&Math.abs(a.launch.turn-b.launch.turn)>20)notes.push('These kicks seem to be filmed from different angles, so do not trust small differences.')
+ if(a.foot!==b.foot)notes.push('One kick is with the left foot and the other with the right.')
+ $('caution').hidden=!notes.length;$('caution').textContent=notes.join(' ')
+}
+Promise.all([load(asked.get('a')),load(asked.get('b'))]).then(both=>{
+ kicks=both.sort((x,y)=>x.date-y.date)
+ kicks.forEach((k,i)=>{
+  const link=document.createElement('a');link.href='/runs/'+k.id+'/replay/';link.textContent=k.name
+  document.querySelectorAll('.pair h2')[i].append((i?'Second':'First')+': ',link)
+  videos[i].src='/runs/'+k.id+'/replay/replay.mp4';videos[i].setAttribute('aria-label',k.name+' with legs drawn')
+ })
+ low=Math.max(...kicks.map(k=>-k.times[k.onset]));high=Math.min(...kicks.map(k=>k.times.at(-1)-k.times[k.onset]))
+ step=Math.min(...kicks.map(k=>k.times[k.onset]-k.times[k.onset-1]))
+ $('slide').min=low;$('slide').max=high
+ fill();$('main').hidden=false
+ videos.forEach(v=>v.addEventListener('loadedmetadata',()=>go(now),{once:true}));go(0)
+}).catch(()=>{$('problem').textContent='These two kicks cannot be compared. Choose two finished kicks from the list. A kick made before this page existed has to be added again.'})
+</script></html>
