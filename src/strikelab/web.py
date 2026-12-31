@@ -72,7 +72,7 @@ PROBLEMS = (
      "Use a video that shows your whole body from the run-up to the follow-through."),
     (r"No pose environment|(Missing|Unverified) \w+ model",
      "The leg-tracking files are missing or do not match.",
-     "Follow One-time setup in the StrikeLab README, then add the video again."),
+     "Close StrikeLab and open it again. It downloads them if needed. Then add the video again."),
     (".*No space left on device", "The disk is full.",
      "Free some space, then add the video again."),
 )
@@ -489,8 +489,9 @@ def main(argv=None):
     except OSError as exc:
         parser.exit(1, f"Cannot open port {args.port}: {exc.strerror}. StrikeLab may already be "
                        f"running at http://127.0.0.1:{args.port}/\n")
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
-    signal.signal(signal.SIGINT, signal.default_int_handler)
+    # Closing the terminal window sends a hangup.
+    for kind in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(kind, signal.default_int_handler)
     with server:
         url = f"http://127.0.0.1:{server.server_port}/"
         print(f"StrikeLab · {url} · Ctrl+C to stop", flush=True)

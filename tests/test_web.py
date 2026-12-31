@@ -197,7 +197,7 @@ def test_only_this_page_may_ask(site):
     assert site.server.server_address[0] == "127.0.0.1"
 
 
-@pytest.mark.parametrize("kind", [signal.SIGINT, signal.SIGTERM])
+@pytest.mark.parametrize("kind", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
 def test_command_starts_and_stops(tmp_path, kind):
     command = [sys.executable, "-m", "strikelab.web", "--port", "0"]
     with subprocess.Popen(command, cwd=tmp_path, stdout=subprocess.PIPE, text=True,

@@ -19,7 +19,7 @@ def verify(manifest=MANIFEST, root=ROOT):
     for name, entry in models.items():
         path = Path(root)/entry["file"]
         if not path.is_file():
-            raise ValueError(f"Missing {name} model at {path}. See 'Make a replay' in README.md")
+            raise ValueError(f"Missing {name} model at {path}. See 'One-time setup' in DEVELOPING.md")
         with path.open("rb") as file:
             digest = hashlib.file_digest(file, "sha256").hexdigest()
         if (path.stat().st_size, digest) != (entry["bytes"], entry["sha256"]):

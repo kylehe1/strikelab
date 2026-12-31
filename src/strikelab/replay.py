@@ -278,7 +278,7 @@ def replay(recording, kicking, out, manual=None, hand=None):
 
     start = perf_counter()
     if not PYTHON.is_file():
-        raise ValueError(f"No pose environment at {PYTHON}. See 'Make a replay' in README.md")
+        raise ValueError(f"No pose environment at {PYTHON}. See 'One-time setup' in DEVELOPING.md")
     with recording.open("rb") as file:
         source = hashlib.file_digest(file, "sha256").hexdigest()
     rules, digest = load_rules()
