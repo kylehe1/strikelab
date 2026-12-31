@@ -20,7 +20,7 @@ from time import perf_counter
 
 import numpy as np
 
-from . import byhand, frames
+from . import byhand, frames, measure
 from .pages import STYLE
 from .phases import PHASES, phases
 from .pipeline import analyze
@@ -36,6 +36,7 @@ PAGE = """<!doctype html>
 <title>StrikeLab · NAME</title>
 <style>
 STYLE
+#player{position:relative}#player svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 video{width:100%;display:block;aspect-ratio:1920/760;background:var(--ink)}
 .rail{position:relative;height:42px;margin:0 20px;cursor:pointer}
 .rail i{position:absolute;top:18px;height:7px;background:var(--soft)}
@@ -49,19 +50,25 @@ video{width:100%;display:block;aspect-ratio:1920/760;background:var(--ink)}
 #hand{margin:12px 0 0;padding:10px 14px;background:var(--green);color:#fff;font-weight:600}
 .bar{padding:14px 20px;border-bottom:1px solid var(--ink)}
 #where{margin-left:auto;font:600 15px var(--mono)}
+#measured{padding:20px;border-bottom:1px solid var(--ink)}#measured h3{font:800 18px/1.3 var(--display);letter-spacing:-.03em;margin:0}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0;border:1px solid var(--ink)}.facts div{padding:16px}.facts div+div{border-left:1px solid var(--ink)}
+.facts b{display:block;font:800 clamp(24px,2.8vw,40px)/1.2 var(--display);letter-spacing:-.04em}.facts p{margin:6px 0 12px}
+.tip{border-left:7px solid var(--green);padding:4px 0 4px 16px}.tip p{max-width:820px}
 .notes{display:grid;grid-template-columns:1fr 1fr}.notes section{padding:20px}.notes section+section{border-left:1px solid var(--ink)}
-@media(max-width:700px){#phases{grid-template-columns:1fr 1fr}#phases button{border-bottom:1px solid var(--ink)}#phases button:nth-child(2n){border-right:0}
+@media(max-width:700px){.facts{grid-template-columns:1fr}.facts div+div{border-left:0;border-top:1px solid var(--ink)}#phases{grid-template-columns:1fr 1fr}#phases button{border-bottom:1px solid var(--ink)}#phases button:nth-child(2n){border-right:0}
 .notes{grid-template-columns:1fr}.notes section+section{border-left:0;border-top:1px solid var(--ink)}#where{margin-left:0;width:100%}}
 </style>
 <div class="sheet">
 <header class="top"><span class="brand">strikelab</span><span class="m">Slow-motion replay / 8× slower</span><span class="lines"></span></header>
 <div class="band"><h1>NAME</h1>BYHAND</div>
 <main>
-<video controls playsinline preload="auto" src="replay.mp4" aria-label="Original and overlay in slow motion"></video>
+<div id="player"><video controls playsinline preload="auto" src="replay.mp4" aria-label="Original and overlay in slow motion"></video>
+<svg id="proof" viewBox="0 0 1920 760" fill="none" stroke="#8dff5a" stroke-width="3" aria-hidden="true"></svg></div>
 <div class="rail" id="rail" aria-hidden="true"><span id="head"></span></div>
 <nav id="phases" aria-label="Approximate phases"></nav>
 <nav class="bar" aria-label="Frames"><button id="prev">← Frame</button><button id="next">Frame →</button><button class="go" id="zero">Ball starts moving</button>
 <output id="where" aria-live="off"></output></nav>
+MEASURED
 <div class="notes"><section><h2>Reading the replay</h2>
 <p>Pick a phase to jump to its first frame. The left and right arrow keys step one frame.</p>
 <p>Cyan is the left leg and orange is the right. Grey dashes are withheld estimates. Phases are approximate, and zero is the first visible ball movement, not measured contact.</p>
@@ -70,7 +77,7 @@ video{width:100%;display:block;aspect-ratio:1920/760;background:var(--ink)}
 <p><a href="replay.mp4">MP4</a> · <a href="frames.csv">Frame CSV</a> · <a href="run.json">Run details</a></p></section></div>
 </main></div>
 <script>
-const {times,onset,first,names,spans,manual}=DATA
+const {times,onset,first,names,spans,manual,proof}=DATA
 const $=id=>document.getElementById(id), v=document.querySelector('video'), last=times.length-1
 const at=()=>Math.max(0,times.findLastIndex(t=>t<=v.currentTime+.0001))
 const seek=i=>{v.pause();v.currentTime=times[Math.max(0,Math.min(last,i))]+.009}
@@ -97,11 +104,18 @@ const buttons=names.map((name,k)=>{
  $('phases').append(button);return button
 })
 $('rail').onclick=e=>{const box=$('rail').getBoundingClientRect(), t=(e.clientX-box.left)/box.width*times[last];seek(times.findLastIndex(x=>x<=Math.max(0,t)))}
+// Each measurement has one frame that shows where it came from.
+let seen
+document.querySelectorAll('[data-see]').forEach(b=>b.onclick=()=>{seen=proof[b.dataset.see];seek(seen.frame);mark(seen.frame);v.scrollIntoView({block:'nearest'})})
+const mark=i=>{
+ $('proof').innerHTML=seen?.frame!==i?'':
+  seen.lines.map(l=>'<polyline points="'+l.join(' ')+'"/>').join('')+seen.circles.map(([x,y,r])=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>').join('')
+}
 let shown
 function show(){
  const i=at()
  if(i!==shown){
-  shown=i
+  shown=i;mark(i)
   const name=spans.findLast(s=>s[1]<=i)[0]
   $('head').style.left=times[i]/times[last]*100+'%'
   $('where').textContent='Frame '+(first+i)+' / '+ms(i)
@@ -168,6 +182,27 @@ def verified(images, records):
         if hashlib.sha256(image).hexdigest() != record["rgb_sha256"]:
             raise ValueError("Decoded pixels changed between passes")
         yield image
+
+
+def proof(shot, foot, ball):
+    """Lines and circles over the original panel, at the frame behind each measurement."""
+    def place(x, y):
+        return [round(float(x)/2, 1), round(float(y)/2+92, 1)]
+
+    x, y, radius = ball["x"], ball["y"], ball["radius"]
+    marks = {}
+    if "points" in shot:
+        end = shot["points"][-1]
+        marks["launch"] = dict(
+            frame=end[0], circles=[[*place(*p[1:3]), round(p[3]/2, 1)] for p in shot["points"]],
+            lines=[[place(x, y), place(*end[1:3])], [place(x, y), place(end[1], y)]])
+    if "foot" in foot:
+        middle, low, high = foot["foot"][0], y+1.6*radius, y-1.6*radius
+        marks["plant"] = dict(
+            frame=foot["index"], circles=[[*place(x, y), round(radius/2, 1)]],
+            lines=[[place(x, high), place(x, low)], [place(middle, high), place(middle, low)],
+                   [place(x, low), place(middle, low)]])
+    return marks
 
 
 def table(path, ids, pts, base, t, phase, views):
@@ -278,7 +313,8 @@ def replay(recording, kicking, out, manual=None, hand=None):
         folder = Path(temp)/"replay"
         folder.mkdir()
         span = (recording, pts, base, int(ids[0]), int(ids[-1]))
-        info, records = estimate(frames.read(*span), ids, pts, folder/"pose.jsonl")
+        seen = measure.Collect(t)
+        info, records = estimate(seen.through(frames.read(*span)), ids, pts, folder/"pose.jsonl")
         choice, review = select([np.array(r["boxes"]).reshape(-1, 4) for r in records],
                                 onset-ids[0], np.array([ball["x"], ball["y"]]))
         raw = chains([r["keypoints"] for r in records], choice, rules)
@@ -286,6 +322,8 @@ def replay(recording, kicking, out, manual=None, hand=None):
             raise ValueError("No person found around the kick")
         x, exchanged, reasons = track(raw, ts, frames.SIZE, rules)
         phase = phases(raw, t, ball, side)
+        shot = measure.launch(seen, ball)
+        foot = measure.plant(x, t, reasons, ball, side, shot)
         posed = perf_counter()
         print("Rendering", flush=True)
         slow = base*SLOW
@@ -318,10 +356,11 @@ def replay(recording, kicking, out, manual=None, hand=None):
         # Same first frames as run.json, plus where the phase is unknown.
         spans = [[p, i] for i, p in enumerate(phase.tolist()) if i == 0 or p != phase[i-1]]
         data = dict(times=[float((p-ts[0])*slow) for p in ts.tolist()], onset=int(onset-ids[0]),
-                    first=int(ids[0]), names=PHASES, spans=spans, manual=by_person)
+                    first=int(ids[0]), names=PHASES, spans=spans, manual=by_person,
+                    proof=proof(shot, foot, ball))
         page = PAGE
         for key, value in dict(STYLE=STYLE, DATA=json.dumps(data), DETAILS=details,
-                               BYHAND=label,
+                               BYHAND=label, MEASURED=measure.section(shot, foot),
                                SUMMARY=html.escape(summary),
                                NAME=html.escape(recording.stem)).items():
             page = page.replace(key, value)
@@ -334,6 +373,7 @@ def replay(recording, kicking, out, manual=None, hand=None):
                         time_base=str(base), **rules["window_seconds"]),
             rules=dict(name=rules["name"], sha256=digest),
             phases={p: int(ids[phase == p][0]) for p in dict.fromkeys(phase.tolist()) if p},
+            measured=dict(launch=shot, plant=foot), page=data,
             shown=shown, exchanged_frames=int(exchanged.sum()),
             no_person_frames=int((choice < 0).sum()), review_person_frames=ids[review].tolist(),
             pose=info, seconds=dict(ball=round(found-start, 2), pose=round(posed-found, 2),
