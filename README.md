@@ -2,7 +2,7 @@
 
 StrikeLab turns a phone video of your soccer kick into a slow-motion replay that shows what your body and the ball did.
 
-**Try it at [strikelab-jet.vercel.app](https://strikelab-jet.vercel.app).** It is free and needs no account.
+**Try it at [strikelab-jet.vercel.app](https://strikelab-jet.vercel.app).** It is free and needs no account. To see a finished replay first, [watch the example](https://strikelab-jet.vercel.app/demo).
 
 ## What you get
 

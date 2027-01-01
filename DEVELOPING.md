@@ -78,6 +78,8 @@ npm install
 npm run release
 ```
 
+The example at `/demo` is a finished replay folder, copied in with `node demo.js ../outputs/site-demo`. It shows a real person, so `public/demo/` stays out of Git and must exist on the computer that releases the site. `still.jpg` beside it is one overlay frame, used on the front page.
+
 After changing anything in `src/` or `experiments/rtm/`, commit first, because only committed files are used. Then build a new snapshot, give its ID to the site, and release:
 
 ```sh
@@ -89,7 +91,7 @@ npm run release
 
 - A 240 FPS kick took 99 to 140 seconds and about 6 minutes of processor time on 4 vCPUs. The free Hobby plan includes 5 hours a month and 10 sandboxes at once, then refuses new ones without charging.
 - `shortcut`: nothing limits how many spaces one person can open. Add a Vercel Firewall rate limit on `/api/start` if someone uses up the month.
-- Only made-up clips were used to test it, in BT.709 H.264 and HLG HEVC. No real footage was uploaded.
+- Only made-up clips were used to test it, in BT.709 H.264 and HLG HEVC. No real footage was uploaded for testing. The example replay was made on a Mac.
 
 ## Make a replay from the terminal
 
