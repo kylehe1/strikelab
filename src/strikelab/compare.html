@@ -11,7 +11,7 @@
 .bar{padding:14px 20px;border-bottom:1px solid var(--ink)}#where{margin-left:auto;font:600 15px var(--mono)}
 #slide{display:block;width:calc(100% - 40px);margin:16px 20px 4px}
 #problem:empty{display:none}
-#numbers{padding:24px 20px}table{width:100%;border-collapse:collapse;margin:14px 0}
+#numbers,#close{padding:24px 20px;border-bottom:1px solid var(--ink)}#close .pair{gap:12px;border:0;margin-top:14px}#close img{width:100%;height:auto;border:1px solid var(--ink)}table{width:100%;border-collapse:collapse;margin:14px 0}
 th,td{text-align:left;padding:12px 12px 12px 0;border-bottom:1px solid var(--ink);vertical-align:top}thead th{font:12px var(--mono);text-transform:uppercase;color:var(--muted)}
 td{font:700 20px var(--display);letter-spacing:-.03em}td:last-child{font-family:inherit;font-weight:400;font-size:16px;letter-spacing:0}
 #numbers p{max-width:820px}#caution{border-left:7px solid var(--green);padding-left:16px}
@@ -27,6 +27,8 @@ td{font:700 20px var(--display);letter-spacing:-.03em}td:last-child{font-family:
 <input id="slide" type="range" step="any" aria-label="Moment of the kick">
 <nav class="bar" aria-label="Playback"><button class="go" id="play">Play both</button><button id="prev">← Step</button><button id="next">Step →</button><button id="zero">Ball starts moving</button>
 <output id="where" aria-live="off"></output></nav>
+<section id="close"><h2>The strike, close up</h2><div class="pair"><img width="800" height="600" alt="First kick at the strike"><img width="800" height="600" alt="Second kick at the strike"></div>
+<p>The dashed line marks the middle of the ball. Compare where each foot meets it.</p></section>
 <section id="numbers"><h2>What changed</h2>
 <table><thead><tr><th scope="col">Measurement</th><th scope="col">First kick</th><th scope="col">Second kick</th><th scope="col">Difference</th></tr></thead><tbody id="rows"></tbody></table>
 <p id="caution" hidden></p>
@@ -74,9 +76,11 @@ addEventListener('keydown',e=>{
 })
 const side=cm=>Math.abs(cm)<=2?'Level':Math.abs(cm).toFixed(0)+' cm '+(cm>0?'ahead':'behind')
 // The last number is the smallest difference worth mentioning with one camera.
-const ROWS=[['Launch angle',k=>k.launch.degrees,n=>n.toFixed(0)+'°',n=>Math.abs(n).toFixed(0)+'° '+(n>0?'higher':'lower'),3],
- ['Ball speed',k=>k.launch.kmh,n=>n.toFixed(0)+' km/h',n=>Math.abs(n).toFixed(0)+' km/h '+(n>0?'faster':'slower'),8],
- ['Standing foot',k=>k.plant.cm,side,n=>Math.abs(n).toFixed(0)+' cm further '+(n>0?'forward':'back'),5]]
+const tip=n=>Math.abs(n)<=2?'Upright':Math.abs(n).toFixed(0)+'° '+(n>0?'back':'forward')
+const ROWS=[['Standing foot',k=>k.plant.cm,side,n=>Math.abs(n).toFixed(0)+' cm further '+(n>0?'forward':'back'),5],
+ ['Body lean',k=>k.lean.degrees,tip,n=>Math.abs(n).toFixed(0)+'° further '+(n>0?'back':'forward'),5],
+ ['Launch angle',k=>k.launch.degrees,n=>n.toFixed(0)+'°',n=>Math.abs(n).toFixed(0)+'° '+(n>0?'higher':'lower'),3],
+ ['Ball speed',k=>k.launch.kmh,n=>n.toFixed(0)+' km/h',n=>Math.abs(n).toFixed(0)+' km/h '+(n>0?'faster':'slower'),8]]
 function fill(){
  for(const [title,get,show,tell,least] of ROWS){
   const row=document.createElement('tr'), [a,b]=kicks.map(get), head=document.createElement('th')
@@ -97,6 +101,7 @@ Promise.all([load(asked.get('a')),load(asked.get('b'))]).then(both=>{
  kicks.forEach((k,i)=>{
   const link=document.createElement('a');link.href='/runs/'+k.id+'/replay/';link.textContent=k.name
   document.querySelectorAll('.pair h2')[i].append((i?'Second':'First')+': ',link)
+  document.querySelectorAll('#close img')[i].src='/runs/'+k.id+'/replay/2.jpg'
   videos[i].src='/runs/'+k.id+'/replay/replay.mp4';videos[i].setAttribute('aria-label',k.name+' with legs drawn')
  })
  low=Math.max(...kicks.map(k=>-k.times[k.onset]));high=Math.min(...kicks.map(k=>k.times.at(-1)-k.times[k.onset]))

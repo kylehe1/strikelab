@@ -1,4 +1,4 @@
-"""Measure the ball's launch and the standing foot from one replay. Anything unclear is left out.
+"""Measure the ball's launch and the player's body from one replay. Anything unclear is left out.
 
 The ball is the ruler. Distances are in ball widths, and centimeters assume a size 5 ball.
 """
@@ -14,6 +14,8 @@ CHANGE = 28  # Brightness change, of 255, that counts as something new.
 SEARCH_MS = (8, 90)
 EMPTY_MS = (-150, -10)  # The ball's way ahead is clear, and the camera has hardly moved.
 PLANTED_MS = (-50, -4)
+LEAN_MS = (-25, 0)
+STRIKE_MS = (-12, 0, 12)
 BEHIND = .5  # Ball widths. The middle of the foot is then behind the whole ball.
 FOCAL = 1450  # shortcut: pixels for an iPhone's main camera, only used to tell side views apart.
 SIDE_ON = 40  # Degrees the ball may leave the picture's plane. Views from behind give 65 or more.
@@ -28,11 +30,15 @@ class Collect:
         self.empty = set(empty[::max(1, len(empty)//12)].tolist())
         self.flight = set(np.flatnonzero((t >= SEARCH_MS[0]) & (t <= SEARCH_MS[1])).tolist())
         self.before, self.after = [], {}
+        # Kept whole for the close-ups.
+        self.strike = dict.fromkeys(int(abs(t-ms).argmin()) for ms in STRIKE_MS)
 
     def through(self, images):
         import cv2
 
         for i, image in enumerate(images):
+            if i in self.strike:
+                self.strike[i] = image
             if i in self.empty or i in self.flight:
                 half = cv2.resize(image, (960, 540), interpolation=cv2.INTER_AREA)
                 self.before.append(half) if i in self.empty else self.after.update({i: half})
@@ -196,12 +202,65 @@ def plant(x, t, reasons, ball, kicking, shot):
                 index=int(typical), foot=foot[abs(ahead-middle).argmin()].tolist())
 
 
+def lean(x, t, shot):
+    """How far the upper body tips back from upright at the strike, seen from the side."""
+    if "reason" in shot:
+        return dict(reason=shot["reason"])
+    when = np.flatnonzero((t >= LEAN_MS[0]) & (t <= LEAN_MS[1]))
+    body = x[when][:, :, [0, 1]].mean(1)  # Middle of the shoulders, then of the hips.
+    when, body = (v[np.isfinite(body).all((1, 2))] for v in (when, body))
+    if not len(when):
+        return dict(reason="The upper body was not clear enough at the kick.")
+    across, up = (body[:, 0]-body[:, 1]).T*[[shot["direction"]], [-1]]
+    back = -np.rad2deg(np.arctan2(across, up))
+    middle = float(np.median(back))
+    typical = abs(back-middle).argmin()
+    return dict(degrees=middle, index=int(when[typical]), body=body[typical].tolist())
+
+
+def pictures(seen, ball, folder):
+    """Save the strike close up as 1.jpg to 3.jpg, with a line at the resting ball's middle."""
+    import cv2
+
+    x, y, r = ball["x"], ball["y"], ball["radius"]
+    wide, high = int(3.6*r), int(2.7*r)
+    for n, i in enumerate(seen.strike, 1):
+        image = cv2.copyMakeBorder(seen.strike[i], high, high, wide, wide, cv2.BORDER_CONSTANT)
+        part = image[round(y):round(y)+2*high, round(x):round(x)+2*wide]
+        part = cv2.resize(part, (800, 600), interpolation=cv2.INTER_CUBIC)
+        if n < 3:  # The ball has left its spot in the last one.
+            for a in range(0, 800, 32):
+                cv2.line(part, (a, 300), (a+14, 300), (141, 255, 90), 2)
+        cv2.imwrite(str(folder/f"{n}.jpg"), cv2.cvtColor(part, cv2.COLOR_RGB2BGR),
+                    [cv2.IMWRITE_JPEG_QUALITY, 88])
+
+
+HEIGHT = "https://commons.nmu.edu/isbs/vol43/iss1/36"
 STUDY = "https://doi.org/10.1080/24733938.2022.2055781"
-SECTION = """<section id="measured"><h2>What StrikeLab measured</h2>
-<div class="facts">FACTS</div>TIP
+SECTION = """<section id="strike"><h2>How you struck it</h2>
+<div class="shots">
+<figure><img src="1.jpg" width="800" height="600" alt="The foot and ball just before the strike"><figcaption><b>Just before</b></figcaption></figure>
+<figure><img src="2.jpg" width="800" height="600" alt="The foot and ball when the ball first moves"><figcaption><b>The strike</b></figcaption></figure>
+<figure><img src="3.jpg" width="800" height="600" alt="The foot and ball just after the strike"><figcaption><b>Just after</b></figcaption></figure></div>
+<p>The dashed line marks the middle of the ball. Look for three things:</p>
+<ul><li><b>Where on the ball?</b> Did your foot meet it on the line, or under it?</li>
+<li><b>Which part of your foot?</b> Your laces, the inside or your toes?</li>
+<li><b>Did your ankle hold?</b> Your foot should keep the same shape in all three pictures.</li></ul>
+<p class="k">StrikeLab shows you these and does not judge them, because its own foot marks are not exact enough at the strike. Filming at 240 frames per second gives the clearest pictures.</p></section>
+<section id="next"><h2>What do you want from your next kick?</h2>
+<details name="goal"><summary>Keep it lower</summary><p><b>Hit through the middle of the ball, with your toes pointing down.</b> In the close-up, your foot should meet the ball on the dashed line, not under it.</p>
+<p class="k">In <a href="HEIGHT" target="_blank" rel="noreferrer">a study of seven players</a>, low kicks met the ball near its middle and high kicks only about 1 cm lower. Small changes matter.</p></details>
+<details name="goal"><summary>Lift it</summary><p><b>Meet the ball just under its middle, and swing through it more level than down.</b> In the close-up, your foot should meet the ball slightly below the dashed line.</p>
+<p class="k">In <a href="HEIGHT" target="_blank" rel="noreferrer">a study of seven players</a>, about 1 cm lower was enough to change a low kick into a high one.</p></details>
+<details name="goal"OPEN><summary>Hit it harder and straighter</summary><p><b>Plant your standing foot beside the ball.</b> PLANTED</p>
+<p class="k">In <a href="STUDY" target="_blank" rel="noreferrer">a study of ten players</a>, the best speed and accuracy were expected with that foot next to the ball or slightly ahead of it.</p></details>
+<p>Pick one and change only that. Film five kicks from the same spot, then compare them with this one.</p>
+<p class="k">These ideas come from small studies. No coach has checked them for StrikeLab.</p></section>
+<section id="measured">MEASURED</section>"""
+NUMBERS = """<h2>Your body and the ball</h2><div class="facts">FACTS</div>
 <details><summary>How sure is this?</summary><p>These are estimates from one camera, and nobody has checked
 them against a radar or a tape measure. The ball is the ruler, and StrikeLab assumes it is size 5. A camera that
-is not straight to the side makes them less exact. Speed is taken just after the kick.</p></details></section>"""
+is not straight to the side makes them less exact. Speed is taken just after the kick.</p></details>"""
 
 
 def fact(title, value, about, frame):
@@ -209,34 +268,41 @@ def fact(title, value, about, frame):
             f'<button data-see="{frame}">See it</button></div>')
 
 
-def section(shot, foot):
-    """The part of the replay page with the measurements and at most one tip."""
-    if "reason" in shot:
-        return ('<section id="measured"><h2>Not measured</h2><p>'+shot["reason"]+" To get the "
-                "ball's speed and launch angle and your standing foot, film from the side and leave "
-                "plenty of room in front of the ball.</p></section>")
-    facts = [fact("Launch angle", f"{shot['degrees']:.0f}°", "How steeply the ball took off. "
-                  "Zero is flat along the ground.", "launch"),
-             fact("Ball speed", f"{shot['kmh']:.0f} km/h", "Roughly, just after the kick.",
-                  "launch")]
-    if "reason" in foot:
-        facts.append('<div><span class="m k">Standing foot</span><b>Not clear</b><p>'
-                     + foot["reason"]+"</p></div>")
-        tip = "<h3>No tip this time</h3><p>StrikeLab could not see your standing foot well enough.</p>"
-    else:
+def unclear(title, reason):
+    return f'<div><span class="m k">{title}</span><b>Not clear</b><p>{reason}</p></div>'
+
+
+def section(shot, foot, body):
+    """The part of the replay page about the strike, what to try next, and the numbers."""
+    planted = "StrikeLab could not measure yours on this kick."
+    if "reason" not in foot:
         cm = round(foot["cm"])
         where = f"{abs(cm)} cm {'ahead' if cm > 0 else 'behind'}" if abs(cm) > 2 else "Level"
-        facts.append(fact("Standing foot", where, "The middle of your foot, compared with the "
-                          "middle of the ball, just before the kick.", "plant"))
-        study = (f'<a href="{STUDY}" target="_blank" rel="noreferrer">a study of ten players</a>')
         if foot["widths"] < -BEHIND:
-            tip = ("<h3>One thing to try: plant your standing foot beside the ball</h3>"
-                   f"<p>On this kick it landed about {-cm} cm behind the middle of the ball. In "
-                   f"{study}, the best speed and accuracy were expected with that foot next to "
-                   "the ball or slightly ahead of it. This is an early idea, not a coach's advice, "
-                   "and there is no sign that it keeps the ball lower. Film your next kick from "
-                   "the same spot, then compare the two.</p>")
+            planted = f"Yours landed about {-cm} cm behind the middle of the ball, so start here."
+        elif foot["widths"] <= BEHIND:
+            planted = "Yours was already about there on this kick, so keep it the same."
         else:
-            tip = ("<h3>No tip this time</h3><p>Your standing foot was not far behind the ball, "
-                   f"which is the only thing StrikeLab gives advice on so far, based on {study}.</p>")
-    return SECTION.replace("FACTS", "".join(facts)).replace("TIP", f'<div class="tip">{tip}</div>')
+            planted = f"Yours landed about {cm} cm ahead of the middle of the ball."
+    if "reason" in shot:
+        numbers = ("<h2>Not measured</h2><p>"+shot["reason"]+" To get your standing foot, body "
+                   "lean and the ball's speed and launch angle, film from the side and leave plenty "
+                   "of room in front of the ball.</p>")
+    else:
+        facts = [unclear("Standing foot", foot["reason"]) if "reason" in foot else
+                 fact("Standing foot", where, "The middle of your foot, compared with the middle "
+                      "of the ball, just before the kick.", "plant")]
+        if "reason" in body:
+            facts.append(unclear("Body lean", body["reason"]))
+        else:
+            n = round(body["degrees"])
+            tipped = f"{abs(n)}° {'back' if n > 0 else 'forward'}" if abs(n) > 2 else "Upright"
+            facts.append(fact("Body lean", tipped, "Your upper body at the strike. There is no "
+                              "right number. Compare it between your own kicks.", "lean"))
+        facts.append(fact("Ball", f"{shot['degrees']:.0f}° · {shot['kmh']:.0f} km/h",
+                          "How steeply it took off, and roughly how fast.", "launch"))
+        numbers = NUMBERS.replace("FACTS", "".join(facts))
+    for key, value in dict(HEIGHT=HEIGHT, STUDY=STUDY, PLANTED=planted, MEASURED=numbers,
+                           OPEN=" open" if foot.get("widths", 0) < -BEHIND else "").items():
+        page = (SECTION if key == "HEIGHT" else page).replace(key, value)
+    return page

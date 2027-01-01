@@ -8,10 +8,11 @@ const swap = (old, text) => {
   page = page.replaceAll(old, text)
 }
 swap('src="replay.mp4"', 'src="/demo/replay.mp4"')
+for (const n of [1, 2, 3]) swap(`src="${n}.jpg"`, `src="/demo/${n}.jpg"`)
 swap('<p><a href="replay.mp4">MP4</a> · <a href="frames.csv">Frame CSV</a> · <a href="run.json">Run details</a></p>', '')
 swap('<span class="brand">strikelab</span>', '<a class="brand" href="/">strikelab</a>')
 swap('<main>', `<p style="padding:12px 20px;margin:0;background:#1f6b3a;color:#fff">This is an example, made by StrikeLab from a real phone video. <a href="/" style="color:inherit">Try it with your own kick →</a></p>
 <main>`)
 mkdirSync(to, { recursive: true })
 writeFileSync(new URL('index.html', to), page)
-copyFileSync(`${from}/replay.mp4`, new URL('replay.mp4', to))
+for (const name of ['replay.mp4', '1.jpg', '2.jpg', '3.jpg']) copyFileSync(`${from}/${name}`, new URL(name, to))

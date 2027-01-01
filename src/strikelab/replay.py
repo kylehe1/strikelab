@@ -50,12 +50,14 @@ video{width:100%;display:block;aspect-ratio:1920/760;background:var(--ink)}
 #hand{margin:12px 0 0;padding:10px 14px;background:var(--green);color:#fff;font-weight:600}
 .bar{padding:14px 20px;border-bottom:1px solid var(--ink)}
 #where{margin-left:auto;font:600 15px var(--mono)}
-#measured{padding:20px;border-bottom:1px solid var(--ink)}#measured h3{font:800 18px/1.3 var(--display);letter-spacing:-.03em;margin:0}
+#strike,#next,#measured{padding:20px;border-bottom:1px solid var(--ink)}#strike p,#strike ul,#next p{max-width:820px}#strike li{margin:6px 0}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}.shots figure{margin:0;border:1px solid var(--ink)}.shots img{display:block;width:100%;height:auto}.shots figcaption{padding:10px 14px}
+#next details{margin:0;border:1px solid var(--ink);border-bottom:0}#next details:last-of-type{border-bottom:1px solid var(--ink)}#next h2{margin-bottom:16px}
+#next summary{padding:14px 16px;font:800 17px/1.3 var(--display);letter-spacing:-.03em}#next [open] summary{background:var(--green);color:#fff}#next details p{margin:12px 16px;font:inherit;color:inherit}#next details .k{color:var(--muted)}
 .facts{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0;border:1px solid var(--ink)}.facts div{padding:16px}.facts div+div{border-left:1px solid var(--ink)}
 .facts b{display:block;font:800 clamp(24px,2.8vw,40px)/1.2 var(--display);letter-spacing:-.04em}.facts p{margin:6px 0 12px}
-.tip{border-left:7px solid var(--green);padding:4px 0 4px 16px}.tip p{max-width:820px}
 .notes{display:grid;grid-template-columns:1fr 1fr}.notes section{padding:20px}.notes section+section{border-left:1px solid var(--ink)}
-@media(max-width:700px){.facts{grid-template-columns:1fr}.facts div+div{border-left:0;border-top:1px solid var(--ink)}#phases{grid-template-columns:1fr 1fr}#phases button{border-bottom:1px solid var(--ink)}#phases button:nth-child(2n){border-right:0}
+@media(max-width:700px){.facts,.shots{grid-template-columns:1fr}.facts div+div{border-left:0;border-top:1px solid var(--ink)}#phases{grid-template-columns:1fr 1fr}#phases button{border-bottom:1px solid var(--ink)}#phases button:nth-child(2n){border-right:0}
 .notes{grid-template-columns:1fr}.notes section+section{border-left:0;border-top:1px solid var(--ink)}#where{margin-left:0;width:100%}}
 </style>
 <div class="sheet">
@@ -184,7 +186,7 @@ def verified(images, records):
         yield image
 
 
-def proof(shot, foot, ball):
+def proof(shot, foot, body, ball):
     """Lines and circles over the original panel, at the frame behind each measurement."""
     def place(x, y):
         return [round(float(x)/2, 1), round(float(y)/2+92, 1)]
@@ -202,6 +204,10 @@ def proof(shot, foot, ball):
             frame=foot["index"], circles=[[*place(x, y), round(radius/2, 1)]],
             lines=[[place(x, high), place(x, low)], [place(middle, high), place(middle, low)],
                    [place(x, low), place(middle, low)]])
+    if "body" in body:
+        shoulders, hips = body["body"]
+        marks["lean"] = dict(frame=body["index"], circles=[], lines=[
+            [place(*hips), place(*shoulders)], [place(*hips), place(hips[0], shoulders[1])]])
     return marks
 
 
@@ -324,6 +330,8 @@ def replay(recording, kicking, out, manual=None, hand=None):
         phase = phases(raw, t, ball, side)
         shot = measure.launch(seen, ball)
         foot = measure.plant(x, t, reasons, ball, side, shot)
+        body = measure.lean(x, t, shot)
+        measure.pictures(seen, ball, folder)
         posed = perf_counter()
         print("Rendering", flush=True)
         slow = base*SLOW
@@ -357,10 +365,10 @@ def replay(recording, kicking, out, manual=None, hand=None):
         spans = [[p, i] for i, p in enumerate(phase.tolist()) if i == 0 or p != phase[i-1]]
         data = dict(times=[float((p-ts[0])*slow) for p in ts.tolist()], onset=int(onset-ids[0]),
                     first=int(ids[0]), names=PHASES, spans=spans, manual=by_person,
-                    proof=proof(shot, foot, ball))
+                    proof=proof(shot, foot, body, ball))
         page = PAGE
         for key, value in dict(STYLE=STYLE, DATA=json.dumps(data), DETAILS=details,
-                               BYHAND=label, MEASURED=measure.section(shot, foot),
+                               BYHAND=label, MEASURED=measure.section(shot, foot, body),
                                SUMMARY=html.escape(summary),
                                NAME=html.escape(recording.stem)).items():
             page = page.replace(key, value)
@@ -373,7 +381,7 @@ def replay(recording, kicking, out, manual=None, hand=None):
                         time_base=str(base), **rules["window_seconds"]),
             rules=dict(name=rules["name"], sha256=digest),
             phases={p: int(ids[phase == p][0]) for p in dict.fromkeys(phase.tolist()) if p},
-            measured=dict(launch=shot, plant=foot), page=data,
+            measured=dict(launch=shot, plant=foot, lean=body), page=data,
             shown=shown, exchanged_frames=int(exchanged.sum()),
             no_person_frames=int((choice < 0).sum()), review_person_frames=ids[review].tolist(),
             pose=info, seconds=dict(ball=round(found-start, 2), pose=round(posed-found, 2),

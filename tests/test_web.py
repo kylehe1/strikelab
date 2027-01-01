@@ -231,7 +231,7 @@ def test_compare_and_delete(site):
     status, page, _ = site.ask("GET", "/compare?a=x&b=y")
     assert status == 200 and b"--paper" in page and b"/*STYLE*/" not in page
     data = json.loads(site.ask("GET", f"/runs/{runs[0]}/replay/run.json")[1])
-    assert set(data["measured"]) == {"launch", "plant"}
+    assert set(data["measured"]) == {"launch", "plant", "lean"}
     assert data["page"]["times"][data["page"]["onset"]] > 0
     path = f"/runs/{runs[0]}/delete"
     assert site.ask("POST", path, Origin="http://elsewhere")[0] == 403

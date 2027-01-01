@@ -57,8 +57,9 @@ def test_unclear_views_are_left_out():
     assert "could not follow" in hidden["reason"]
     foot = measure.plant(*reorder(feet(0)), BALL, SIDES.index("right"), away)
     assert "cm" not in foot
-    page = measure.section(away, foot)
-    assert "Not measured" in page and "One thing" not in page and "See it" not in page
+    page = measure.section(away, foot, measure.lean(reorder(feet(0))[0], T, away))
+    assert "Not measured" in page and "could not measure yours" in page and "See it" not in page
+    assert "2.jpg" in page
 
 
 def reorder(pose):
@@ -73,8 +74,9 @@ def test_foot_is_measured_along_the_shot(widths, left, tip):
     foot = measure.plant(*reorder(feet(widths)), BALL, SIDES.index("right"), shot)
     ahead = -widths if left else widths
     assert foot["cm"] == pytest.approx(ahead*measure.BALL_CM)
-    page = measure.section(shot, foot)
-    assert ("One thing to try" in page) == tip and ("behind" in page) and "ten players" in page
+    page = measure.section(shot, foot, dict(reason="x"))
+    assert ("so start here" in page) == ('name="goal" open' in page) == tip
+    assert f"{round(abs(foot['cm']))} cm {'ahead' if ahead > 0 else 'behind'}" in page
 
 
 def test_unclear_foot_gives_no_number():
@@ -85,12 +87,42 @@ def test_unclear_foot_gives_no_number():
     x[:, 0, :, 0] += T[:, None]*3  # Still sliding.
     foot = measure.plant(x, T, reasons, BALL, 1, shot)
     assert "moving" in foot["reason"]
-    assert "Not clear" in measure.section(shot, foot) and "One thing" not in measure.section(shot, foot)
+    page = measure.section(shot, foot, dict(reason="x"))
+    assert "Not clear" in page and "goal\" open" not in page
 
 
 def test_proof_sits_on_the_original_panel():
     shot = dict(points=[[250, 1000., 790., 50.], [255, 1100., 770., 50.]])
-    marks = proof(shot, dict(index=235, foot=[800., 850.]), BALL)
+    marks = proof(shot, dict(index=235, foot=[800., 850.]), dict(reason="x"), BALL)
     assert marks["launch"]["frame"] == 255 and marks["plant"]["frame"] == 235
     assert marks["launch"]["circles"][1] == [550, 477, 25]
-    assert proof(dict(reason="x"), dict(reason="x"), BALL) == {}
+    assert proof(*[dict(reason="x")]*3, BALL) == {}
+
+
+@pytest.mark.parametrize("left", [False, True])
+def test_lean_is_measured_against_the_shot(left):
+    x = np.zeros((len(T), 2, 6, 2))
+    x[:, :, 1], x[:, :, 0] = (900, 600), (900+(100 if left else -100), 600-100*3**.5)
+    shot = dict(degrees=12., kmh=70., direction=-1 if left else 1, turn=0.)
+    body = measure.lean(x, T, shot)
+    assert body["degrees"] == pytest.approx(30)
+    assert "30° back" in measure.section(shot, dict(reason="x"), body)
+    assert proof(shot, dict(reason="x"), body, BALL)["lean"]["frame"] == body["index"]
+    assert "reason" in measure.lean(x*np.nan, T, shot)
+
+
+def test_close_ups_show_the_ball_even_at_the_edge(tmp_path):
+    ball = dict(x=30., y=1050., radius=50.)
+    seen = measure.Collect(T)
+    images = []
+    for i, _ in enumerate(T):
+        image = np.zeros((1080, 1920, 3), np.uint8)
+        cv2.circle(image, (30, 1050), 50, (200, 40, 40), -1)
+        images.append(image)
+    assert sum(1 for _ in seen.through(images)) == len(T)
+    assert [round(T[i]) for i in seen.strike] == [-12, 0, 12]
+    measure.pictures(seen, ball, tmp_path)
+    for n in (1, 2, 3):
+        picture = cv2.imread(str(tmp_path/f"{n}.jpg"))
+        assert picture.shape == (600, 800, 3)
+        assert picture[330, 400, 2] > 150 > picture[330, 400, 0]  # Red, just under the line.
