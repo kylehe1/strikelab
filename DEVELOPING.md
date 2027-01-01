@@ -137,7 +137,9 @@ Open `outputs/assisted/kick-09-review/index.html`. Step through the original fra
 - **Launch.** Changed pixels from 8 to 90 ms after the first movement are searched for a ball-sized disc on a straight path from the resting ball. The ball is then outlined in each frame. At least four outlines must agree on one line that leads back to the resting ball at its own size, which rejects legs. The ball's width in flight is the ruler, and centimeters assume 22 cm.
 - **View.** A ball that shrinks or grows is leaving at an angle to the camera. Above 40° nothing is reported.
 - **Standing foot.** The midpoint of heel and big toe, relative to the ball's center along the shot, as a median over 50 to 4 ms before the first movement. It is left out when the leg is withheld or the foot still moves.
-- **Tip.** Only when the foot's middle is more than half a ball width behind the ball's center. It cites [Ou, Lei and Cheng](https://doi.org/10.1080/24733938.2022.2055781), who studied speed and accuracy, not ball height.
+- **Body lean.** The angle from mid-hips to mid-shoulders against the picture's vertical, along the shot, as a median over the last 25 ms. It assumes a level phone.
+- **Close-ups.** `1.jpg` to `3.jpg` are native pixels around the resting ball at about -12, 0 and +12 ms. They are made for every view.
+- **Suggestions.** One per goal. Height cites [Inoue, Smith and Nunome](https://commons.nmu.edu/isbs/vol43/iss1/36), and speed and accuracy cite [Ou, Lei and Cheng](https://doi.org/10.1080/24733938.2022.2055781). The standing-foot one opens by itself when the foot's middle is more than half a ball width behind the ball's center.
 
 See the [results and limits](video-analysis.md#ball-launch-and-standing-foot).
 

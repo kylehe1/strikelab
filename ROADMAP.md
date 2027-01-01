@@ -18,6 +18,12 @@ StrikeLab gives you one small adjustment to try and a way to check it on the nex
 | **4. Test one useful tip · started** | One early tip and a page that compares two kicks exist. Next, compare repeat attempts and add a small set of professional references with permission to use the footage. Suggest one change tied to the player's goal. | A coach reviews whether the advice follows from the replay. The player tries it and records a few more kicks to see whether the intended outcome changes. |
 | **5. Ship the website · early version online** | A player can upload a supported video, see the replay, confirm an uncertain frame if needed, and get a short, evidence-backed tip. | People can complete the flow on their own. The site explains what to film, what went wrong when a clip cannot be scored, and how to delete their footage. |
 
+Feedback from a player on December 31, 2026 set the direction for technique: how the ball is struck matters more to someone who wants to improve than its speed or angle. The strike close-ups and goal-based suggestions came from that. Still open from the same feedback:
+
+- **Name the technique** (laces, inside, outside, toe). This needs many close-ups labeled by people who play, because the current foot marks miss the toe at the strike.
+- **Compare with strong players.** This needs side-view footage of them that we have permission to use, for each type of shot.
+- **A grade.** Only after both of those, and once a coach agrees that the grade means something.
+
 The next milestone is to find out how far the measurements can be trusted. That takes independent marks of the standing foot, a few kicks measured with a speed radar, and a coach's opinion on the first tip. Broader camera angles and more technique tips follow as they earn the same checks.
 
 [Current replay setup](DEVELOPING.md#make-a-replay-in-the-browser) · [Video analysis research and benchmark history](video-analysis.md)

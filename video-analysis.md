@@ -122,3 +122,12 @@ Checked December 31, 2026 on 25 replays: 11 automatic and one assisted from Sess
 - **No link to ball height.** Across the 16 kicks, foot position and launch angle had a correlation of 0.09. The kicks differ in player, ball and camera, so this rules nothing out, but it is why the tip promises nothing about height.
 - **What the tip rests on.** [Ou, Lei and Cheng](https://pubmed.ncbi.nlm.nih.gov/35300563/) had ten players use nine standing-foot spots and expected the best speed and accuracy next to or slightly ahead of the ball. Only the abstract was read. [Petrone and colleagues](https://ojs.ub.uni-konstanz.de/cpa/article/view/220/180) found the forward position differed between high and low targets for two of four players.
 - **Next check.** Have independent reviewers mark heel and toe before seeing these results, and film a few kicks past a speed radar.
+
+### Technique at the strike
+
+Checked December 31, 2026 on 17 side-view kicks, by the developer's eye only.
+
+- **Foot marks are not good enough at the strike.** On several kicks (IMG_2800 to IMG_2802 among them) the visible toe is under the ball while the model's toe mark sits well above it. Foot angle from those marks had a rank correlation of 0.66 with launch angle, the strongest of 15 quantities tried, but with marks this wrong and this many tries it is not used.
+- **The height of contact is out of reach.** [Inoue, Smith and Nunome](https://commons.nmu.edu/isbs/vol43/iss1/36) filmed seven players at 2000 Hz. Contact was near the ball's center for low targets and about 10 mm lower for high ones. That is about 6 pixels here, less than the error of the marks. Only the abstract was read.
+- **So the page shows the strike instead of judging it.** The three close-ups use the original pixels.
+- **Body lean** followed the visible back on all 17 kicks and the demo, from 4° to 20° back. Its rank correlation with launch angle was 0.33 in a few mixed kicks, so the page calls no value right or wrong.

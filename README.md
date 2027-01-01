@@ -7,8 +7,9 @@ StrikeLab turns a phone video of your soccer kick into a slow-motion replay that
 ## What you get
 
 - **A slow-motion replay.** Your original video plays beside a copy with your legs, your kicking foot's path and the ball drawn on top. You can jump to each part of the kick, from the run-up to the landing, or go through it picture by picture.
-- **Three measurements.** How steeply the ball took off, roughly how fast it went, and how far ahead of or behind the ball your standing foot landed. Each one has a button that shows you the exact moment it came from.
-- **One thing to try, sometimes.** If your standing foot landed well behind the ball, StrikeLab suggests moving it and explains why. If it has nothing solid to say, it says so.
+- **The strike, close up.** Three big pictures of your foot just before, during and just after it meets the ball, with a line through the ball's middle and three things to look for.
+- **One thing to try next.** Choose what you want: a lower ball, a higher one, or a harder and straighter shot. StrikeLab gives you one change to make and explains why.
+- **Your body and the ball.** Where your standing foot landed, how far you leaned, and roughly how steeply and how fast the ball left. Each one has a button that shows you the exact moment it came from.
 - **Two kicks side by side.** Pick any two kicks and watch them together, lined up at the moment the ball moves, with what changed between them.
 
 ## How to film a kick
@@ -26,7 +27,8 @@ StrikeLab is an early version.
 
 - The measurements are estimates from one camera. Nobody has checked them against a speed radar or a tape measure.
 - The drawn legs are sometimes wrong, mostly when one leg passes behind the other. Dashed grey lines mean StrikeLab isn't sure.
-- The one suggestion it gives comes from a small published study of ten players. No coach has reviewed it.
+- The suggestions come from two small published studies. No coach has reviewed them.
+- It doesn't name your technique, tell you which part of your foot hit the ball or give you a grade. It shows you the close-up so you can judge for yourself.
 - Sometimes it can't tell when the ball moved. It then asks you to point it out.
 
 ## What happens to your videos
